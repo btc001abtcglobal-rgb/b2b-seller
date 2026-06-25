@@ -1,7 +1,10 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:provider/provider.dart';
 import '../../../config/app_colors.dart';
 import '../../../config/app_text_styles.dart';
 import '../../../routes/route_names.dart';
+import '../providers/product_form_provider.dart';
 
 class AddProductPriceMoqScreen extends StatefulWidget {
   const AddProductPriceMoqScreen({super.key});
@@ -12,17 +15,33 @@ class AddProductPriceMoqScreen extends StatefulWidget {
 }
 
 class _AddProductPriceMoqScreenState extends State<AddProductPriceMoqScreen> {
+  final _formKey = GlobalKey<FormState>();
   final TextEditingController _priceController = TextEditingController();
   final TextEditingController _moqController = TextEditingController();
   final TextEditingController _stockController = TextEditingController();
-  bool _negotiable = true;
+  final TextEditingController _lowStockController = TextEditingController();
 
   @override
   void dispose() {
     _priceController.dispose();
     _moqController.dispose();
     _stockController.dispose();
+    _lowStockController.dispose();
     super.dispose();
+  }
+
+  void _proceedToNext() {
+    if (_formKey.currentState!.validate()) {
+      context.read<ProductFormProvider>().updatePricing(
+        price: double.parse(_priceController.text),
+        moq: int.parse(_moqController.text),
+        stockQuantity: int.parse(_stockController.text),
+        lowStockThreshold: _lowStockController.text.isEmpty
+            ? null
+            : int.parse(_lowStockController.text),
+      );
+      Navigator.pushNamed(context, RouteNames.addProductSpecification);
+    }
   }
 
   @override
@@ -34,9 +53,8 @@ class _AddProductPriceMoqScreenState extends State<AddProductPriceMoqScreen> {
         elevation: 0,
         leading: IconButton(
           icon: const Icon(
-            Icons.arrow_back_ios_new_rounded,
+            Icons.arrow_back_rounded,
             color: AppColors.textPrimary,
-            size: 20,
           ),
           onPressed: () => Navigator.pop(context),
         ),
@@ -47,84 +65,152 @@ class _AddProductPriceMoqScreenState extends State<AddProductPriceMoqScreen> {
         centerTitle: true,
       ),
       body: SafeArea(
-        child: Column(
-          children: [
-            _buildStepIndicator(3),
-            Expanded(
-              child: SingleChildScrollView(
-                padding: const EdgeInsets.all(24),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      'Pricing & Stock',
-                      style: AppTextStyles.h1.copyWith(
-                        fontSize: 28,
-                        fontWeight: FontWeight.w900,
+        child: Form(
+          key: _formKey,
+          child: Column(
+            children: [
+              _buildStepIndicator(3),
+              Expanded(
+                child: SingleChildScrollView(
+                  padding: const EdgeInsets.all(24),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        'Pricing & Stock',
+                        style: AppTextStyles.h1.copyWith(
+                          fontSize: 28,
+                          fontWeight: FontWeight.w900,
+                        ),
                       ),
-                    ),
-                    const SizedBox(height: 8),
-                    Text(
-                      'Define your business terms and current inventory.',
-                      style: AppTextStyles.bodyMedium.copyWith(
-                        color: AppColors.textTertiary,
-                        fontWeight: FontWeight.w600,
+                      const SizedBox(height: 8),
+                      Text(
+                        'Set your pricing and inventory details.',
+                        style: AppTextStyles.bodyMedium.copyWith(
+                          color: AppColors.textTertiary,
+                          fontWeight: FontWeight.w600,
+                        ),
                       ),
-                    ),
-                    const SizedBox(height: 40),
-                    _buildTextField(
-                      'Unit Price (₹)',
-                      'e.g. 45000',
-                      _priceController,
-                      Icons.currency_rupee_rounded,
-                      isNumeric: true,
-                    ),
-                    const SizedBox(height: 16),
-                    GestureDetector(
-                      onTap: () => setState(() => _negotiable = !_negotiable),
-                      child: Row(
-                        children: [
-                          Checkbox(
-                            value: _negotiable,
-                            onChanged: (val) =>
-                                setState(() => _negotiable = val!),
-                            activeColor: AppColors.primary,
-                            shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(6),
-                            ),
+                      const SizedBox(height: 32),
+
+                      _buildNumberField(
+                        'Price per Unit *',
+                        'e.g. 1500',
+                        _priceController,
+                        Icons.currency_rupee,
+                        prefix: '₹',
+                        isDecimal: true,
+                        required: true,
+                        validator: (value) {
+                          if (value == null || value.isEmpty) {
+                            return 'Price is required';
+                          }
+                          final price = double.tryParse(value);
+                          if (price == null || price <= 0) {
+                            return 'Enter a valid price greater than 0';
+                          }
+                          return null;
+                        },
+                      ),
+                      const SizedBox(height: 20),
+
+                      _buildNumberField(
+                        'Minimum Order Quantity (MOQ) *',
+                        'e.g. 10',
+                        _moqController,
+                        Icons.shopping_cart_outlined,
+                        suffix: 'units',
+                        required: true,
+                        validator: (value) {
+                          if (value == null || value.isEmpty) {
+                            return 'MOQ is required';
+                          }
+                          final moq = int.tryParse(value);
+                          if (moq == null || moq <= 0) {
+                            return 'Enter a valid MOQ greater than 0';
+                          }
+                          return null;
+                        },
+                      ),
+                      const SizedBox(height: 20),
+
+                      _buildNumberField(
+                        'Current Stock Quantity *',
+                        'e.g. 500',
+                        _stockController,
+                        Icons.inventory_outlined,
+                        suffix: 'units',
+                        required: true,
+                        validator: (value) {
+                          if (value == null || value.isEmpty) {
+                            return 'Stock quantity is required';
+                          }
+                          final stock = int.tryParse(value);
+                          if (stock == null || stock < 0) {
+                            return 'Enter a valid stock quantity (0 or more)';
+                          }
+                          return null;
+                        },
+                      ),
+                      const SizedBox(height: 20),
+
+                      _buildNumberField(
+                        'Low Stock Alert Threshold (Optional)',
+                        'e.g. 50',
+                        _lowStockController,
+                        Icons.warning_amber_outlined,
+                        suffix: 'units',
+                        required: false,
+                        validator: (value) {
+                          if (value != null && value.isNotEmpty) {
+                            final threshold = int.tryParse(value);
+                            if (threshold == null || threshold < 0) {
+                              return 'Enter a valid threshold (0 or more)';
+                            }
+                          }
+                          return null;
+                        },
+                      ),
+
+                      const SizedBox(height: 24),
+
+                      // Info Card
+                      Container(
+                        padding: const EdgeInsets.all(16),
+                        decoration: BoxDecoration(
+                          color: AppColors.primary.withValues(alpha: 0.1),
+                          borderRadius: BorderRadius.circular(16),
+                          border: Border.all(
+                            color: AppColors.primary.withValues(alpha: 0.2),
                           ),
-                          Text(
-                            'Price is negotiable',
-                            style: AppTextStyles.bodySmall.copyWith(
-                              fontWeight: FontWeight.w800,
-                              color: AppColors.textSecondary,
+                        ),
+                        child: Row(
+                          children: [
+                            Icon(
+                              Icons.lightbulb_outline,
+                              color: AppColors.primary,
+                              size: 24,
                             ),
-                          ),
-                        ],
+                            const SizedBox(width: 12),
+                            Expanded(
+                              child: Text(
+                                'Set competitive pricing and maintain adequate stock levels to attract more buyers.',
+                                style: AppTextStyles.bodySmall.copyWith(
+                                  color: AppColors.textSecondary,
+                                  fontSize: 12,
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
                       ),
-                    ),
-                    const SizedBox(height: 24),
-                    _buildTextField(
-                      'Minimum Order Quantity (MOQ)',
-                      'e.g. 10',
-                      _moqController,
-                      Icons.shopping_basket_outlined,
-                      isNumeric: true,
-                    ),
-                    const SizedBox(height: 24),
-                    _buildTextField(
-                      'Available Stock',
-                      'e.g. 500',
-                      _stockController,
-                      Icons.inventory_rounded,
-                      isNumeric: true,
-                    ),
-                  ],
+                    ],
+                  ),
                 ),
               ),
-            ),
-            _buildBottomBar(),
-          ],
+              _buildBottomBar(),
+            ],
+          ),
         ),
       ),
     );
@@ -154,12 +240,16 @@ class _AddProductPriceMoqScreenState extends State<AddProductPriceMoqScreen> {
     );
   }
 
-  Widget _buildTextField(
+  Widget _buildNumberField(
     String label,
     String hint,
     TextEditingController controller,
     IconData icon, {
-    bool isNumeric = false,
+    String? prefix,
+    String? suffix,
+    bool isDecimal = false,
+    bool required = false,
+    String? Function(String?)? validator,
   }) {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -179,9 +269,15 @@ class _AddProductPriceMoqScreenState extends State<AddProductPriceMoqScreen> {
             borderRadius: BorderRadius.circular(20),
             border: Border.all(color: const Color(0xFFE2E8F0)),
           ),
-          child: TextField(
+          child: TextFormField(
             controller: controller,
-            keyboardType: isNumeric ? TextInputType.number : TextInputType.text,
+            keyboardType: TextInputType.numberWithOptions(decimal: isDecimal),
+            inputFormatters: [
+              if (isDecimal)
+                FilteringTextInputFormatter.allow(RegExp(r'^\d+\.?\d{0,2}'))
+              else
+                FilteringTextInputFormatter.digitsOnly,
+            ],
             style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 15),
             decoration: InputDecoration(
               hintText: hint,
@@ -190,9 +286,22 @@ class _AddProductPriceMoqScreenState extends State<AddProductPriceMoqScreen> {
                 fontWeight: FontWeight.normal,
               ),
               prefixIcon: Icon(icon, color: AppColors.primary, size: 22),
+              prefixText: prefix,
+              suffixText: suffix,
+              prefixStyle: TextStyle(
+                color: AppColors.textPrimary,
+                fontWeight: FontWeight.w800,
+                fontSize: 15,
+              ),
+              suffixStyle: TextStyle(
+                color: AppColors.textTertiary,
+                fontWeight: FontWeight.w600,
+                fontSize: 13,
+              ),
               border: InputBorder.none,
               contentPadding: const EdgeInsets.symmetric(vertical: 18),
             ),
+            validator: validator,
           ),
         ),
       ],
@@ -205,8 +314,7 @@ class _AddProductPriceMoqScreenState extends State<AddProductPriceMoqScreen> {
       child: SizedBox(
         width: double.infinity,
         child: ElevatedButton(
-          onPressed: () =>
-              Navigator.pushNamed(context, RouteNames.addProductSpec),
+          onPressed: _proceedToNext,
           style: ElevatedButton.styleFrom(
             backgroundColor: AppColors.primary,
             foregroundColor: Colors.white,

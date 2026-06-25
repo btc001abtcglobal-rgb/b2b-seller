@@ -12,11 +12,15 @@ class RouteNames {
   static const String announcements = '/announcements';
   static const String notificationCenter = '/notification-center';
   static const String profileCompletion = '/profile-completion';
+  static const String aiAssistant = '/ai-assistant';
 
   // Products
   static const String productList = '/product-list';
+  static const String productDetail = '/product-detail';
   static const String addProductBasic = '/add-product-basic';
   static const String addProductMedia = '/add-product-media';
+  static const String addProductPriceMoq = '/add-product-price-moq';
+  static const String addProductSpecification = '/add-product-specification';
   static const String addProductPrice = '/add-product-price';
   static const String addProductSpec = '/add-product-spec';
   static const String editProduct = '/edit-product';
@@ -28,6 +32,11 @@ class RouteNames {
   static const String leadList = '/lead-list';
   static const String leadDetail = '/lead-detail';
   static const String salesAnalytics = '/sales-analytics';
+
+  // RFQ
+  static const String rfqList = '/rfq-list';
+  static const String rfqDetail = '/rfq-detail';
+  static const String submitQuote = '/submit-quote';
 
   // Business Profile
   static const String viewProfile = '/view-profile';

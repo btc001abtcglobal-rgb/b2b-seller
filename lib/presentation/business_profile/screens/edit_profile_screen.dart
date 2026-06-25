@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
 import '../../../config/app_colors.dart';
 import '../../../config/app_text_styles.dart';
 import '../../common/widgets/custom_text_field.dart';
+import '../providers/business_provider.dart';
 
 class EditProfileScreen extends StatefulWidget {
   const EditProfileScreen({super.key});
@@ -16,32 +18,38 @@ class _EditProfileScreenState extends State<EditProfileScreen>
   final _formKey = GlobalKey<FormState>();
 
   // Controllers
-  final _businessNameController = TextEditingController(
-    text: 'ABC Industrial Solutions',
-  );
-  final _taglineController = TextEditingController(
-    text: 'Premium Industrial Equipment Supplier',
-  );
-  final _yearEstablishedController = TextEditingController(text: '2012');
-  final _employeeCountController = TextEditingController(text: '50-100');
-  final _turnoverController = TextEditingController(text: '₹10-25 Cr');
-  final _phoneController = TextEditingController(text: '+91 98765 43210');
-  final _emailController = TextEditingController(
-    text: 'contact@abcindustrial.com',
-  );
-  final _websiteController = TextEditingController(
-    text: 'www.abcindustrial.com',
-  );
-  final _addressController = TextEditingController(
-    text: 'Mumbai, Maharashtra, India',
-  );
-
-  String _businessType = 'Pvt. Ltd.';
+  final _businessNameController = TextEditingController();
+  final _taglineController = TextEditingController();
+  final _industryController = TextEditingController();
+  final _phoneController = TextEditingController();
+  final _emailController = TextEditingController();
+  final _websiteController = TextEditingController();
+  final _addressController = TextEditingController();
+  final _descriptionController = TextEditingController();
 
   @override
   void initState() {
     super.initState();
     _tabController = TabController(length: 3, vsync: this);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _populateFields();
+    });
+  }
+
+  void _populateFields() {
+    final business = context.read<BusinessViewModel>().business;
+    if (business != null) {
+      setState(() {
+        _businessNameController.text = business.name;
+        _taglineController.text = business.slug ?? '';
+        _industryController.text = business.industry ?? '';
+        _phoneController.text = business.phone ?? '';
+        _emailController.text = business.email ?? '';
+        _websiteController.text = business.website ?? '';
+        _addressController.text = business.companyAddress ?? '';
+        _descriptionController.text = business.businessDescription ?? '';
+      });
+    }
   }
 
   @override
@@ -49,13 +57,12 @@ class _EditProfileScreenState extends State<EditProfileScreen>
     _tabController.dispose();
     _businessNameController.dispose();
     _taglineController.dispose();
-    _yearEstablishedController.dispose();
-    _employeeCountController.dispose();
-    _turnoverController.dispose();
+    _industryController.dispose();
     _phoneController.dispose();
     _emailController.dispose();
     _websiteController.dispose();
     _addressController.dispose();
+    _descriptionController.dispose();
     super.dispose();
   }
 
@@ -92,23 +99,28 @@ class _EditProfileScreenState extends State<EditProfileScreen>
           ],
         ),
       ),
-      body: Form(
-        key: _formKey,
-        child: Column(
-          children: [
-            Expanded(
-              child: TabBarView(
-                controller: _tabController,
-                children: [
-                  _buildBasicInfoTab(),
-                  _buildBusinessTab(),
-                  _buildContactTab(),
-                ],
-              ),
+      body: Consumer<BusinessViewModel>(
+        builder: (context, viewModel, child) {
+          return Form(
+            key: _formKey,
+            child: Column(
+              children: [
+                if (viewModel.isLoading) const LinearProgressIndicator(),
+                Expanded(
+                  child: TabBarView(
+                    controller: _tabController,
+                    children: [
+                      _buildBasicInfoTab(),
+                      _buildBusinessTab(),
+                      _buildContactTab(),
+                    ],
+                  ),
+                ),
+                _buildBottomBar(viewModel),
+              ],
             ),
-            _buildBottomBar(),
-          ],
-        ),
+          );
+        },
       ),
     );
   }
@@ -129,18 +141,25 @@ class _EditProfileScreenState extends State<EditProfileScreen>
           ),
           const SizedBox(height: 20),
           CustomTextField(
-            label: 'Tagline',
-            hint: 'Short description of your business',
+            label: 'Tagline / Slug',
+            hint: 'e.g. premier-industrial',
             controller: _taglineController,
-            icon: Icons.text_fields,
+            icon: Icons.link,
           ),
           const SizedBox(height: 20),
           CustomTextField(
-            label: 'Year Established',
-            hint: 'e.g. 2012',
-            controller: _yearEstablishedController,
-            icon: Icons.calendar_today,
-            keyboardType: TextInputType.number,
+            label: 'Industry',
+            hint: 'e.g. Manufacturing',
+            controller: _industryController,
+            icon: Icons.category,
+          ),
+          const SizedBox(height: 20),
+          CustomTextField(
+            label: 'Description',
+            hint: 'Tell buyers about your business',
+            controller: _descriptionController,
+            icon: Icons.description,
+            maxLines: 5,
           ),
         ],
       ),
@@ -153,67 +172,26 @@ class _EditProfileScreenState extends State<EditProfileScreen>
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(
-            'Business Type',
-            style: AppTextStyles.label.copyWith(
-              color: AppColors.textPrimary,
-              fontWeight: FontWeight.w900,
-              fontSize: 13,
-            ),
-          ),
-          const SizedBox(height: 10),
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 16),
-            decoration: BoxDecoration(
-              color: const Color(0xFFF1F5F9),
-              borderRadius: BorderRadius.circular(20),
-              border: Border.all(color: const Color(0xFFE2E8F0)),
-            ),
-            child: DropdownButtonHideUnderline(
-              child: DropdownButton<String>(
-                value: _businessType,
-                isExpanded: true,
-                icon: const Icon(
-                  Icons.keyboard_arrow_down,
-                  color: AppColors.primary,
+          Center(
+            child: Column(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                const SizedBox(height: 40),
+                Icon(
+                  Icons.business_center,
+                  size: 64,
+                  color: AppColors.primary.withValues(alpha: 0.2),
                 ),
-                items:
-                    [
-                          'Proprietorship',
-                          'Partnership',
-                          'Pvt. Ltd.',
-                          'Public Ltd.',
-                        ]
-                        .map(
-                          (type) => DropdownMenuItem(
-                            value: type,
-                            child: Text(
-                              type,
-                              style: const TextStyle(
-                                fontWeight: FontWeight.w800,
-                                fontSize: 15,
-                              ),
-                            ),
-                          ),
-                        )
-                        .toList(),
-                onChanged: (val) => setState(() => _businessType = val!),
-              ),
+                const SizedBox(height: 16),
+                Text('Additional Business Details', style: AppTextStyles.h3),
+                const SizedBox(height: 8),
+                Text(
+                  'Working hours, certifications and other details can be updated soon.',
+                  style: AppTextStyles.bodyMedium,
+                  textAlign: TextAlign.center,
+                ),
+              ],
             ),
-          ),
-          const SizedBox(height: 20),
-          CustomTextField(
-            label: 'Employee Count',
-            hint: 'e.g. 50-100',
-            controller: _employeeCountController,
-            icon: Icons.people,
-          ),
-          const SizedBox(height: 20),
-          CustomTextField(
-            label: 'Annual Turnover',
-            hint: 'e.g. ₹10-25 Cr',
-            controller: _turnoverController,
-            icon: Icons.currency_rupee,
           ),
         ],
       ),
@@ -266,7 +244,7 @@ class _EditProfileScreenState extends State<EditProfileScreen>
     );
   }
 
-  Widget _buildBottomBar() {
+  Widget _buildBottomBar(BusinessViewModel viewModel) {
     return Container(
       padding: const EdgeInsets.all(24),
       decoration: BoxDecoration(
@@ -282,7 +260,7 @@ class _EditProfileScreenState extends State<EditProfileScreen>
       child: SizedBox(
         width: double.infinity,
         child: ElevatedButton(
-          onPressed: _saveProfile,
+          onPressed: viewModel.isLoading ? null : () => _saveProfile(viewModel),
           style: ElevatedButton.styleFrom(
             backgroundColor: AppColors.primary,
             foregroundColor: Colors.white,
@@ -293,25 +271,44 @@ class _EditProfileScreenState extends State<EditProfileScreen>
             elevation: 8,
             shadowColor: AppColors.primary.withValues(alpha: 0.3),
           ),
-          child: const Text(
-            'Save Changes',
-            style: TextStyle(fontWeight: FontWeight.w900, fontSize: 16),
+          child: Text(
+            viewModel.isLoading ? 'Saving...' : 'Save Changes',
+            style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 16),
           ),
         ),
       ),
     );
   }
 
-  void _saveProfile() {
+  Future<void> _saveProfile(BusinessViewModel viewModel) async {
     if (_formKey.currentState?.validate() ?? false) {
-      // Save profile logic
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Profile updated successfully!'),
-          backgroundColor: AppColors.success,
-        ),
-      );
-      Navigator.pop(context);
+      final success = await viewModel.updateProfile({
+        'name': _businessNameController.text,
+        'slug': _taglineController.text,
+        'industry': _industryController.text,
+        'company_address': _addressController.text,
+        'business_description': _descriptionController.text,
+        'phone': _phoneController.text,
+        'email': _emailController.text,
+        'website': _websiteController.text,
+      });
+
+      if (success && mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Profile updated successfully!'),
+            backgroundColor: AppColors.success,
+          ),
+        );
+        Navigator.pop(context);
+      } else if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text('Failed to update profile: ${viewModel.error}'),
+            backgroundColor: Colors.red,
+          ),
+        );
+      }
     }
   }
 }

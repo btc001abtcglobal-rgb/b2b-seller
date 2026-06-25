@@ -172,7 +172,7 @@ class _LeadAssignmentRulesScreenState extends State<LeadAssignmentRulesScreen> {
                       rule.isActive = value;
                     });
                   },
-                  activeColor: AppColors.primary,
+                  activeThumbColor: AppColors.primary,
                 ),
               ],
             ),

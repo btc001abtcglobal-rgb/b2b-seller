@@ -45,6 +45,18 @@ class ChatRepositoryImpl implements ChatRepository {
     }
   }
 
+  @override
+  Future<Message> sendMessage(String conversationId, String content) async {
+    try {
+      final model = await remoteDataSource.sendMessage(conversationId, content);
+      return _toMessage(model);
+    } on ServerException catch (e) {
+      throw ServerFailure(e.message);
+    } catch (e) {
+      throw ServerFailure('Unexpected error occurred');
+    }
+  }
+
   Conversation _toConversation(InboxModel model) {
     return Conversation(
       id: model.conversationId,
@@ -52,6 +64,8 @@ class ChatRepositoryImpl implements ChatRepository {
       lastMessage: model.lastMessage,
       lastMessageTime: model.lastMessageTime,
       unreadCount: model.unreadCount,
+      isEnquiry: model.isEnquiry,
+      otherParticipantName: model.otherParticipantName,
     );
   }
 

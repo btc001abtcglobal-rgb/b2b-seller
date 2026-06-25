@@ -89,7 +89,7 @@ class _RaiseTicketScreenState extends State<RaiseTicketScreen> {
           ),
           const SizedBox(height: 12),
           DropdownButtonFormField<String>(
-            value: _selectedCategory,
+            initialValue: _selectedCategory,
             decoration: InputDecoration(
               filled: true,
               fillColor: const Color(0xFFF1F5F9),

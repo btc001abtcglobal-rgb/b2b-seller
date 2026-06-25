@@ -2,8 +2,10 @@ import 'package:dio/dio.dart';
 import '../../core/errors/exceptions.dart';
 import '../../core/network/api_config.dart';
 import '../../core/network/dio_client.dart';
+import '../models/business/business_model.dart';
 
 abstract class BusinessRemoteDataSource {
+  Future<BusinessModel> getProfile();
   Future<void> updateBasicProfile(Map<String, dynamic> data);
   Future<void> updateContactInfo(Map<String, dynamic> data);
   Future<String> uploadLogo(String filePath);
@@ -14,6 +16,22 @@ class BusinessRemoteDataSourceImpl implements BusinessRemoteDataSource {
   final DioClient dioClient;
 
   BusinessRemoteDataSourceImpl({required this.dioClient});
+
+  @override
+  Future<BusinessModel> getProfile() async {
+    try {
+      final response = await dioClient.get(ApiConfig.getProfile);
+      if (response.statusCode == 200) {
+        return BusinessModel.fromJson(response.data);
+      } else {
+        throw ServerException(message: 'Failed to fetch profile');
+      }
+    } catch (e) {
+      throw ServerException(
+        message: _handleError(e, 'Failed to fetch profile'),
+      );
+    }
+  }
 
   @override
   Future<void> updateBasicProfile(Map<String, dynamic> data) async {
@@ -60,7 +78,7 @@ class BusinessRemoteDataSourceImpl implements BusinessRemoteDataSource {
         data: formData,
       );
       if (response.statusCode == 200) {
-        return response.data['url'] ?? '';
+        return response.data['file_url'] ?? response.data['url'] ?? '';
       } else {
         throw ServerException(message: 'Failed to upload logo');
       }
@@ -80,7 +98,7 @@ class BusinessRemoteDataSourceImpl implements BusinessRemoteDataSource {
         data: formData,
       );
       if (response.statusCode == 200) {
-        return response.data['url'] ?? '';
+        return response.data['file_url'] ?? response.data['url'] ?? '';
       } else {
         throw ServerException(message: 'Failed to upload banner');
       }

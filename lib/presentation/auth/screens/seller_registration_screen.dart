@@ -140,6 +140,8 @@ class _SellerRegistrationScreenState extends State<SellerRegistrationScreen> {
       setState(() => _currentStep++);
     } else {
       // Final Submit
+      final messenger = ScaffoldMessenger.of(context);
+      final navigator = Navigator.of(context);
       final authViewModel = context.read<AuthViewModel>();
 
       final registerRequest = RegisterRequest(
@@ -151,11 +153,19 @@ class _SellerRegistrationScreenState extends State<SellerRegistrationScreen> {
             : 'My Business',
         businessType: _selectedBusinessType,
         location: LocationRequest(
-          country: _countryController.text,
-          state: _stateController.text,
-          city: _cityController.text,
-          pincode: _pincodeController.text,
-          address: _addressController.text,
+          country: _countryController.text.isNotEmpty
+              ? _countryController.text
+              : 'India',
+          state: _stateController.text.isNotEmpty
+              ? _stateController.text
+              : 'State',
+          city: _cityController.text.isNotEmpty ? _cityController.text : 'City',
+          pincode: _pincodeController.text.isNotEmpty
+              ? _pincodeController.text
+              : '000000',
+          address: _addressController.text.trim().length >= 5
+              ? _addressController.text.trim()
+              : 'Not Provided',
         ),
         categories: CategoriesRequest(
           primary: _primaryCategory,
@@ -165,20 +175,19 @@ class _SellerRegistrationScreenState extends State<SellerRegistrationScreen> {
 
       final success = await authViewModel.register(registerRequest);
 
-      if (success && mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
+      if (success) {
+        messenger.showSnackBar(
           const SnackBar(
             content: Text('Registration Successful!'),
             backgroundColor: AppColors.success,
           ),
         );
-        Navigator.pushNamedAndRemoveUntil(
-          context,
+        navigator.pushNamedAndRemoveUntil(
           RouteNames.dashboard,
           (route) => false,
         );
-      } else if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
+      } else {
+        messenger.showSnackBar(
           SnackBar(
             content: Text(authViewModel.error ?? 'Registration Failed'),
             backgroundColor: AppColors.error,
@@ -375,11 +384,13 @@ class _SellerRegistrationScreenState extends State<SellerRegistrationScreen> {
                 return TextButton(
                   onPressed: () async {
                     if (_emailController.text.isNotEmpty) {
+                      final messenger = ScaffoldMessenger.of(context);
                       final success = await vm.requestOtp(
                         _emailController.text,
                       );
-                      if (success && mounted) {
-                        ScaffoldMessenger.of(context).showSnackBar(
+
+                      if (success) {
+                        messenger.showSnackBar(
                           const SnackBar(
                             content: Text('OTP Sent Successfully'),
                             backgroundColor: AppColors.success,
@@ -521,11 +532,24 @@ class _SellerRegistrationScreenState extends State<SellerRegistrationScreen> {
           isNumeric: true,
         ),
         const SizedBox(height: 20),
-        _buildTextField(
-          'Address',
-          'Parrys Corner',
-          _addressController,
-          Icons.home_work_outlined,
+        Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            _buildTextField(
+              'Address (Optional)',
+              'Enter full address or leave blank',
+              _addressController,
+              Icons.home_work_outlined,
+            ),
+            const SizedBox(height: 4),
+            Text(
+              'If provided, address must be at least 5 characters',
+              style: AppTextStyles.bodySmall.copyWith(
+                color: AppColors.textTertiary,
+                fontSize: 11,
+              ),
+            ),
+          ],
         ),
       ],
     );

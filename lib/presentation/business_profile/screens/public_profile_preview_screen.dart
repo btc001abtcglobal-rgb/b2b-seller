@@ -1,7 +1,10 @@
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
 import 'package:share_plus/share_plus.dart';
 import '../../../config/app_colors.dart';
 import '../../../config/app_text_styles.dart';
+import '../providers/business_provider.dart';
+import '../../../domain/entities/business_entity.dart';
 
 class PublicProfilePreviewScreen extends StatelessWidget {
   const PublicProfilePreviewScreen({super.key});
@@ -28,29 +31,41 @@ class PublicProfilePreviewScreen extends StatelessWidget {
           IconButton(
             icon: const Icon(Icons.share, color: Colors.white),
             onPressed: () {
+              final business = context.read<BusinessViewModel>().business;
+              final name = business?.name ?? 'a business';
+              // ignore: deprecated_member_use
               Share.share(
-                'Check out my business profile on B2B Seller: https://b2b.com/seller/123',
+                'Check out $name on B2B Seller: https://b2b.com/seller/${business?.slug ?? 'profile'}',
               );
             },
           ),
         ],
       ),
-      body: SingleChildScrollView(
-        child: Column(
-          children: [
-            _buildHeader(),
-            _buildStats(),
-            const SizedBox(height: 24),
-            _buildAboutSection(),
-            const SizedBox(height: 16),
-            _buildProductsSection(),
-            const SizedBox(height: 16),
-            _buildCertificationsSection(),
-            const SizedBox(height: 16),
-            _buildContactSection(),
-            const SizedBox(height: 40),
-          ],
-        ),
+      body: Consumer<BusinessViewModel>(
+        builder: (context, viewModel, child) {
+          final business = viewModel.business;
+          if (business == null) {
+            return const Center(child: Text('No profile data found'));
+          }
+
+          return SingleChildScrollView(
+            child: Column(
+              children: [
+                _buildHeader(business),
+                _buildStats(business),
+                const SizedBox(height: 24),
+                _buildAboutSection(business),
+                const SizedBox(height: 16),
+                _buildProductsSection(business),
+                const SizedBox(height: 16),
+                _buildCertificationsSection(business),
+                const SizedBox(height: 16),
+                _buildContactSection(business),
+                const SizedBox(height: 40),
+              ],
+            ),
+          );
+        },
       ),
       floatingActionButton: FloatingActionButton.extended(
         onPressed: () {
@@ -69,7 +84,7 @@ class PublicProfilePreviewScreen extends StatelessWidget {
     );
   }
 
-  Widget _buildHeader() {
+  Widget _buildHeader(BusinessEntity business) {
     return Container(
       color: AppColors.primary,
       padding: const EdgeInsets.fromLTRB(24, 0, 24, 40),
@@ -78,19 +93,33 @@ class PublicProfilePreviewScreen extends StatelessWidget {
           Container(
             width: 100,
             height: 100,
+            padding: const EdgeInsets.all(4),
             decoration: BoxDecoration(
               color: Colors.white,
               borderRadius: BorderRadius.circular(20),
             ),
-            child: const Icon(
-              Icons.business,
-              size: 50,
-              color: AppColors.primary,
+            child: ClipRRect(
+              borderRadius: BorderRadius.circular(16),
+              child: business.logoUrl != null
+                  ? Image.network(
+                      business.logoUrl!,
+                      fit: BoxFit.cover,
+                      errorBuilder: (context, error, stackTrace) => const Icon(
+                        Icons.business,
+                        size: 50,
+                        color: AppColors.primary,
+                      ),
+                    )
+                  : const Icon(
+                      Icons.business,
+                      size: 50,
+                      color: AppColors.primary,
+                    ),
             ),
           ),
           const SizedBox(height: 16),
           Text(
-            'ABC Industrial Solutions',
+            business.name,
             style: AppTextStyles.h1.copyWith(
               color: Colors.white,
               fontSize: 24,
@@ -100,7 +129,7 @@ class PublicProfilePreviewScreen extends StatelessWidget {
           ),
           const SizedBox(height: 8),
           Text(
-            'Premium Industrial Equipment Supplier',
+            business.slug ?? business.industry ?? 'Verified Seller',
             style: AppTextStyles.bodyMedium.copyWith(
               color: Colors.white.withValues(alpha: 0.9),
               fontWeight: FontWeight.w600,
@@ -134,7 +163,7 @@ class PublicProfilePreviewScreen extends StatelessWidget {
     );
   }
 
-  Widget _buildStats() {
+  Widget _buildStats(BusinessEntity business) {
     return Transform.translate(
       offset: const Offset(0, -20),
       child: Padding(
@@ -149,11 +178,14 @@ class PublicProfilePreviewScreen extends StatelessWidget {
           child: Row(
             mainAxisAlignment: MainAxisAlignment.spaceAround,
             children: [
-              _buildStatItem('2.5K', 'Views'),
+              _buildStatItem(
+                '${business.profileCompletionPercentage ?? 0}%',
+                'Profile',
+              ),
               _buildDivider(),
               _buildStatItem('95%', 'Response'),
               _buildDivider(),
-              _buildStatItem('12', 'Years'),
+              _buildStatItem(business.planTier ?? 'Basic', 'Plan'),
             ],
           ),
         ),
@@ -169,6 +201,7 @@ class PublicProfilePreviewScreen extends StatelessWidget {
           style: AppTextStyles.h2.copyWith(
             color: AppColors.primary,
             fontWeight: FontWeight.w900,
+            fontSize: 18,
           ),
         ),
         const SizedBox(height: 4),
@@ -191,7 +224,7 @@ class PublicProfilePreviewScreen extends StatelessWidget {
     );
   }
 
-  Widget _buildAboutSection() {
+  Widget _buildAboutSection(BusinessEntity business) {
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 24),
       child: Container(
@@ -210,7 +243,8 @@ class PublicProfilePreviewScreen extends StatelessWidget {
             ),
             const SizedBox(height: 12),
             Text(
-              'We are a leading supplier of industrial machinery and equipment with over 12 years of experience. Our commitment to quality and customer satisfaction has made us a trusted partner for businesses across India.',
+              business.businessDescription ??
+                  'No description provided by seller.',
               style: AppTextStyles.bodyMedium.copyWith(
                 color: AppColors.textSecondary,
                 height: 1.6,
@@ -222,7 +256,7 @@ class PublicProfilePreviewScreen extends StatelessWidget {
     );
   }
 
-  Widget _buildProductsSection() {
+  Widget _buildProductsSection(BusinessEntity business) {
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 24),
       child: Container(
@@ -241,7 +275,7 @@ class PublicProfilePreviewScreen extends StatelessWidget {
             ),
             const SizedBox(height: 12),
             Text(
-              '127 Active Products',
+              'Active Products in Catalog',
               style: AppTextStyles.bodyMedium.copyWith(
                 color: AppColors.textSecondary,
                 fontWeight: FontWeight.w600,
@@ -253,7 +287,10 @@ class PublicProfilePreviewScreen extends StatelessWidget {
     );
   }
 
-  Widget _buildCertificationsSection() {
+  Widget _buildCertificationsSection(BusinessEntity business) {
+    if (business.certifications == null || business.certifications!.isEmpty) {
+      return const SizedBox.shrink();
+    }
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 24),
       child: Container(
@@ -271,9 +308,7 @@ class PublicProfilePreviewScreen extends StatelessWidget {
               style: AppTextStyles.h3.copyWith(fontWeight: FontWeight.w900),
             ),
             const SizedBox(height: 12),
-            _buildCertItem('ISO 9001:2015'),
-            _buildCertItem('ISO 14001:2015'),
-            _buildCertItem('CE Certified'),
+            ...business.certifications!.map((c) => _buildCertItem(c.name)),
           ],
         ),
       ),
@@ -287,10 +322,12 @@ class PublicProfilePreviewScreen extends StatelessWidget {
         children: [
           const Icon(Icons.verified, color: AppColors.success, size: 18),
           const SizedBox(width: 8),
-          Text(
-            name,
-            style: AppTextStyles.bodyMedium.copyWith(
-              fontWeight: FontWeight.w700,
+          Expanded(
+            child: Text(
+              name,
+              style: AppTextStyles.bodyMedium.copyWith(
+                fontWeight: FontWeight.w700,
+              ),
             ),
           ),
         ],
@@ -298,7 +335,7 @@ class PublicProfilePreviewScreen extends StatelessWidget {
     );
   }
 
-  Widget _buildContactSection() {
+  Widget _buildContactSection(BusinessEntity business) {
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 24),
       child: Container(
@@ -316,8 +353,11 @@ class PublicProfilePreviewScreen extends StatelessWidget {
               style: AppTextStyles.h3.copyWith(fontWeight: FontWeight.w900),
             ),
             const SizedBox(height: 12),
-            _buildContactItem(Icons.location_on, 'Mumbai, Maharashtra'),
-            _buildContactItem(Icons.access_time, 'Mon-Fri: 9AM-6PM'),
+            if (business.companyAddress != null)
+              _buildContactItem(Icons.location_on, business.companyAddress!),
+            if (business.workingHours != null &&
+                business.workingHours!.isNotEmpty)
+              _buildContactItem(Icons.access_time, 'Open for business'),
           ],
         ),
       ),
@@ -331,10 +371,12 @@ class PublicProfilePreviewScreen extends StatelessWidget {
         children: [
           Icon(icon, size: 18, color: AppColors.primary),
           const SizedBox(width: 8),
-          Text(
-            text,
-            style: AppTextStyles.bodyMedium.copyWith(
-              fontWeight: FontWeight.w600,
+          Expanded(
+            child: Text(
+              text,
+              style: AppTextStyles.bodyMedium.copyWith(
+                fontWeight: FontWeight.w600,
+              ),
             ),
           ),
         ],

@@ -8,6 +8,9 @@ abstract class NotificationRemoteDataSource {
   Future<List<NotificationModel>> getNotifications();
   Future<Map<String, dynamic>> getNotificationStats();
   Future<void> updatePreferences(Map<String, dynamic> preferences);
+  Future<void> markAsRead(String id);
+  Future<void> markAllAsRead();
+  Future<void> deleteNotification(String id);
 }
 
 class NotificationRemoteDataSourceImpl implements NotificationRemoteDataSource {
@@ -61,6 +64,39 @@ class NotificationRemoteDataSourceImpl implements NotificationRemoteDataSource {
     } catch (e) {
       throw ServerException(
         message: _handleError(e, 'Failed to update preferences'),
+      );
+    }
+  }
+
+  @override
+  Future<void> markAsRead(String id) async {
+    try {
+      await dioClient.post(ApiConfig.markNotificationRead(id));
+    } catch (e) {
+      throw ServerException(
+        message: _handleError(e, 'Failed to mark notification as read'),
+      );
+    }
+  }
+
+  @override
+  Future<void> markAllAsRead() async {
+    try {
+      await dioClient.post(ApiConfig.markAllNotificationsRead);
+    } catch (e) {
+      throw ServerException(
+        message: _handleError(e, 'Failed to mark all notifications as read'),
+      );
+    }
+  }
+
+  @override
+  Future<void> deleteNotification(String id) async {
+    try {
+      await dioClient.delete(ApiConfig.deleteNotification(id));
+    } catch (e) {
+      throw ServerException(
+        message: _handleError(e, 'Failed to delete notification'),
       );
     }
   }

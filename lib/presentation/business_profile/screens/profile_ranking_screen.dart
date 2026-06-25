@@ -1,10 +1,25 @@
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
 import '../../../config/app_colors.dart';
 import '../../../config/app_text_styles.dart';
+import '../../analytics/providers/analytics_provider.dart';
 
 /// Screen showing profile ranking and visibility metrics
-class ProfileRankingScreen extends StatelessWidget {
+class ProfileRankingScreen extends StatefulWidget {
   const ProfileRankingScreen({super.key});
+
+  @override
+  State<ProfileRankingScreen> createState() => _ProfileRankingScreenState();
+}
+
+class _ProfileRankingScreenState extends State<ProfileRankingScreen> {
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      context.read<AnalyticsViewModel>().fetchDashboardSummary();
+    });
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -25,253 +40,281 @@ class ProfileRankingScreen extends StatelessWidget {
           ),
         ),
       ),
-      body: SingleChildScrollView(
-        child: Column(
-          children: [
-            // Header with Ranking
-            Container(
-              width: double.infinity,
-              padding: const EdgeInsets.all(24),
-              decoration: const BoxDecoration(
-                color: AppColors.primary,
-                borderRadius: BorderRadius.only(
-                  bottomLeft: Radius.circular(24),
-                  bottomRight: Radius.circular(24),
-                ),
-              ),
+      body: Consumer<AnalyticsViewModel>(
+        builder: (context, viewModel, child) {
+          if (viewModel.isLoading && viewModel.summary == null) {
+            return const Center(child: CircularProgressIndicator());
+          }
+
+          final summary = viewModel.summary;
+          final rank = summary?.categoryRank ?? 0;
+          final category = summary?.categoryName ?? 'Your Category';
+          const int visibilityScore = 78; // Mocked for now
+
+          return RefreshIndicator(
+            onRefresh: () => viewModel.fetchDashboardSummary(),
+            child: SingleChildScrollView(
+              physics: const AlwaysScrollableScrollPhysics(),
               child: Column(
                 children: [
+                  // Header with Ranking
                   Container(
-                    padding: const EdgeInsets.all(20),
-                    decoration: BoxDecoration(
-                      color: Colors.white.withValues(alpha: 0.2),
-                      shape: BoxShape.circle,
+                    width: double.infinity,
+                    padding: const EdgeInsets.all(24),
+                    decoration: const BoxDecoration(
+                      color: AppColors.primary,
+                      borderRadius: BorderRadius.only(
+                        bottomLeft: Radius.circular(24),
+                        bottomRight: Radius.circular(24),
+                      ),
                     ),
-                    child: const Icon(
-                      Icons.emoji_events_rounded,
-                      color: Colors.white,
-                      size: 64,
-                    ),
-                  ),
-                  const SizedBox(height: 16),
-                  Text(
-                    'Rank #12',
-                    style: const TextStyle(
-                      fontSize: 48,
-                      fontWeight: FontWeight.w900,
-                      color: Colors.white,
-                    ),
-                  ),
-                  Text(
-                    'in Industrial Machinery',
-                    style: AppTextStyles.bodyMedium.copyWith(
-                      color: Colors.white.withValues(alpha: 0.9),
-                    ),
-                  ),
-                  const SizedBox(height: 16),
-                  Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 16,
-                      vertical: 8,
-                    ),
-                    decoration: BoxDecoration(
-                      color: AppColors.success,
-                      borderRadius: BorderRadius.circular(12),
-                    ),
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
+                    child: Column(
                       children: [
-                        const Icon(
-                          Icons.trending_up_rounded,
-                          color: Colors.white,
-                          size: 16,
-                        ),
-                        const SizedBox(width: 4),
-                        Text(
-                          'Up 3 positions this month',
-                          style: AppTextStyles.bodySmall.copyWith(
+                        Container(
+                          padding: const EdgeInsets.all(20),
+                          decoration: BoxDecoration(
+                            color: Colors.white.withValues(alpha: 0.2),
+                            shape: BoxShape.circle,
+                          ),
+                          child: const Icon(
+                            Icons.emoji_events_rounded,
                             color: Colors.white,
+                            size: 64,
+                          ),
+                        ),
+                        const SizedBox(height: 16),
+                        Text(
+                          rank > 0 ? 'Rank #$rank' : 'Not Ranked',
+                          style: const TextStyle(
+                            fontSize: 48,
                             fontWeight: FontWeight.w900,
+                            color: Colors.white,
                           ),
                         ),
-                      ],
-                    ),
-                  ),
-                ],
-              ),
-            ),
-
-            Padding(
-              padding: const EdgeInsets.all(16),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  // Visibility Score
-                  Text(
-                    'Visibility Score',
-                    style: AppTextStyles.h3.copyWith(
-                      fontWeight: FontWeight.w900,
-                    ),
-                  ),
-                  const SizedBox(height: 16),
-                  Container(
-                    padding: const EdgeInsets.all(20),
-                    decoration: BoxDecoration(
-                      color: Colors.white,
-                      borderRadius: BorderRadius.circular(16),
-                      boxShadow: AppColors.softShadow,
-                    ),
-                    child: Column(
-                      children: [
-                        Row(
-                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                          children: [
-                            Text(
-                              '78/100',
-                              style: AppTextStyles.h1.copyWith(
-                                fontSize: 32,
-                                fontWeight: FontWeight.w900,
-                                color: AppColors.primary,
-                              ),
+                        Text(
+                          'in $category',
+                          style: AppTextStyles.bodyMedium.copyWith(
+                            color: Colors.white.withValues(alpha: 0.9),
+                          ),
+                        ),
+                        const SizedBox(height: 16),
+                        if (rank > 0)
+                          Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 16,
+                              vertical: 8,
                             ),
-                            Container(
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 12,
-                                vertical: 6,
-                              ),
-                              decoration: BoxDecoration(
-                                color: AppColors.success.withValues(alpha: 0.1),
-                                borderRadius: BorderRadius.circular(8),
-                              ),
-                              child: Text(
-                                'Good',
-                                style: AppTextStyles.label.copyWith(
-                                  color: AppColors.success,
-                                  fontWeight: FontWeight.w900,
+                            decoration: BoxDecoration(
+                              color: AppColors.success,
+                              borderRadius: BorderRadius.circular(12),
+                            ),
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                const Icon(
+                                  Icons.trending_up_rounded,
+                                  color: Colors.white,
+                                  size: 16,
                                 ),
-                              ),
+                                const SizedBox(width: 4),
+                                Text(
+                                  'Performing well this month',
+                                  style: AppTextStyles.bodySmall.copyWith(
+                                    color: Colors.white,
+                                    fontWeight: FontWeight.w900,
+                                  ),
+                                ),
+                              ],
                             ),
-                          ],
-                        ),
-                        const SizedBox(height: 12),
-                        ClipRRect(
-                          borderRadius: BorderRadius.circular(8),
-                          child: LinearProgressIndicator(
-                            value: 0.78,
-                            backgroundColor: AppColors.background,
-                            valueColor: const AlwaysStoppedAnimation<Color>(
-                              AppColors.primary,
-                            ),
-                            minHeight: 12,
                           ),
-                        ),
                       ],
                     ),
                   ),
-                  const SizedBox(height: 24),
 
-                  // Ranking Factors
-                  Text(
-                    'Ranking Factors',
-                    style: AppTextStyles.h3.copyWith(
-                      fontWeight: FontWeight.w900,
-                    ),
-                  ),
-                  const SizedBox(height: 16),
-                  _buildFactorCard(
-                    'Profile Completeness',
-                    95,
-                    Icons.check_circle_outline_rounded,
-                    AppColors.success,
-                  ),
-                  _buildFactorCard(
-                    'Response Rate',
-                    88,
-                    Icons.reply_rounded,
-                    AppColors.success,
-                  ),
-                  _buildFactorCard(
-                    'Product Quality',
-                    72,
-                    Icons.inventory_2_outlined,
-                    AppColors.warning,
-                  ),
-                  _buildFactorCard(
-                    'Customer Reviews',
-                    65,
-                    Icons.star_outline_rounded,
-                    AppColors.warning,
-                  ),
-                  const SizedBox(height: 24),
-
-                  // Competitor Comparison
-                  Text(
-                    'Competitor Comparison',
-                    style: AppTextStyles.h3.copyWith(
-                      fontWeight: FontWeight.w900,
-                    ),
-                  ),
-                  const SizedBox(height: 16),
-                  Container(
+                  Padding(
                     padding: const EdgeInsets.all(16),
-                    decoration: BoxDecoration(
-                      color: Colors.white,
-                      borderRadius: BorderRadius.circular(16),
-                      boxShadow: AppColors.softShadow,
-                    ),
-                    child: Column(
-                      children: [
-                        _buildComparisonRow('You', 78, AppColors.primary),
-                        _buildComparisonRow(
-                          'Category Average',
-                          62,
-                          AppColors.textTertiary,
-                        ),
-                        _buildComparisonRow(
-                          'Top Performer',
-                          92,
-                          AppColors.success,
-                        ),
-                      ],
-                    ),
-                  ),
-                  const SizedBox(height: 24),
-
-                  // Optimization Suggestions
-                  Container(
-                    padding: const EdgeInsets.all(16),
-                    decoration: BoxDecoration(
-                      color: AppColors.iconBgLeads,
-                      borderRadius: BorderRadius.circular(16),
-                    ),
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Row(
-                          children: [
-                            const Icon(
-                              Icons.tips_and_updates_outlined,
-                              color: AppColors.primary,
-                              size: 20,
-                            ),
-                            const SizedBox(width: 8),
-                            Text(
-                              'Optimization Tips',
-                              style: AppTextStyles.label.copyWith(
-                                color: AppColors.primary,
-                                fontWeight: FontWeight.w900,
+                        // Visibility Score
+                        Text(
+                          'Visibility Score',
+                          style: AppTextStyles.h3.copyWith(
+                            fontWeight: FontWeight.w900,
+                          ),
+                        ),
+                        const SizedBox(height: 16),
+                        Container(
+                          padding: const EdgeInsets.all(20),
+                          decoration: BoxDecoration(
+                            color: Colors.white,
+                            borderRadius: BorderRadius.circular(16),
+                            boxShadow: AppColors.softShadow,
+                          ),
+                          child: Column(
+                            children: [
+                              Row(
+                                mainAxisAlignment:
+                                    MainAxisAlignment.spaceBetween,
+                                children: [
+                                  Text(
+                                    '$visibilityScore/100',
+                                    style: AppTextStyles.h1.copyWith(
+                                      fontSize: 32,
+                                      fontWeight: FontWeight.w900,
+                                      color: AppColors.primary,
+                                    ),
+                                  ),
+                                  Container(
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 12,
+                                      vertical: 6,
+                                    ),
+                                    decoration: BoxDecoration(
+                                      color: AppColors.success.withValues(
+                                        alpha: 0.1,
+                                      ),
+                                      borderRadius: BorderRadius.circular(8),
+                                    ),
+                                    child: Text(
+                                      'Good',
+                                      style: AppTextStyles.label.copyWith(
+                                        color: AppColors.success,
+                                        fontWeight: FontWeight.w900,
+                                      ),
+                                    ),
+                                  ),
+                                ],
                               ),
-                            ),
-                          ],
+                              const SizedBox(height: 12),
+                              ClipRRect(
+                                borderRadius: BorderRadius.circular(8),
+                                child: LinearProgressIndicator(
+                                  value: visibilityScore / 100,
+                                  backgroundColor: AppColors.background,
+                                  valueColor:
+                                      const AlwaysStoppedAnimation<Color>(
+                                        AppColors.primary,
+                                      ),
+                                  minHeight: 12,
+                                ),
+                              ),
+                            ],
+                          ),
                         ),
-                        const SizedBox(height: 12),
-                        _buildTip('Add more product images (+5 points)'),
-                        _buildTip(
-                          'Improve response time to under 1 hour (+8 points)',
+                        const SizedBox(height: 24),
+
+                        // Ranking Factors
+                        Text(
+                          'Ranking Factors',
+                          style: AppTextStyles.h3.copyWith(
+                            fontWeight: FontWeight.w900,
+                          ),
                         ),
-                        _buildTip('Get 10 more 5-star reviews (+6 points)'),
-                        _buildTip(
-                          'Complete business verification (+10 points)',
+                        const SizedBox(height: 16),
+                        _buildFactorCard(
+                          'Profile Completeness',
+                          95,
+                          Icons.check_circle_outline_rounded,
+                          AppColors.success,
+                        ),
+                        _buildFactorCard(
+                          'Response Rate',
+                          88,
+                          Icons.reply_rounded,
+                          AppColors.success,
+                        ),
+                        _buildFactorCard(
+                          'Product Quality',
+                          72,
+                          Icons.inventory_2_outlined,
+                          AppColors.warning,
+                        ),
+                        _buildFactorCard(
+                          'Customer Reviews',
+                          65,
+                          Icons.star_outline_rounded,
+                          AppColors.warning,
+                        ),
+                        const SizedBox(height: 24),
+
+                        // Competitor Comparison
+                        Text(
+                          'Competitor Comparison',
+                          style: AppTextStyles.h3.copyWith(
+                            fontWeight: FontWeight.w900,
+                          ),
+                        ),
+                        const SizedBox(height: 16),
+                        Container(
+                          padding: const EdgeInsets.all(16),
+                          decoration: BoxDecoration(
+                            color: Colors.white,
+                            borderRadius: BorderRadius.circular(16),
+                            boxShadow: AppColors.softShadow,
+                          ),
+                          child: Column(
+                            children: [
+                              _buildComparisonRow(
+                                'You',
+                                visibilityScore,
+                                AppColors.primary,
+                              ),
+                              _buildComparisonRow(
+                                'Category Average',
+                                62,
+                                AppColors.textTertiary,
+                              ),
+                              _buildComparisonRow(
+                                'Top Performer',
+                                92,
+                                AppColors.success,
+                              ),
+                            ],
+                          ),
+                        ),
+                        const SizedBox(height: 24),
+
+                        // Optimization Suggestions
+                        Container(
+                          padding: const EdgeInsets.all(16),
+                          decoration: BoxDecoration(
+                            color: AppColors.iconBgLeads,
+                            borderRadius: BorderRadius.circular(16),
+                          ),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Row(
+                                children: [
+                                  const Icon(
+                                    Icons.tips_and_updates_outlined,
+                                    color: AppColors.primary,
+                                    size: 20,
+                                  ),
+                                  const SizedBox(width: 8),
+                                  Text(
+                                    'Optimization Tips',
+                                    style: AppTextStyles.label.copyWith(
+                                      color: AppColors.primary,
+                                      fontWeight: FontWeight.w900,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                              const SizedBox(height: 12),
+                              _buildTip('Add more product images (+5 points)'),
+                              _buildTip(
+                                'Improve response time to under 1 hour (+8 points)',
+                              ),
+                              _buildTip(
+                                'Get 10 more 5-star reviews (+6 points)',
+                              ),
+                              _buildTip(
+                                'Complete business verification (+10 points)',
+                              ),
+                            ],
+                          ),
                         ),
                       ],
                     ),
@@ -279,8 +322,8 @@ class ProfileRankingScreen extends StatelessWidget {
                 ],
               ),
             ),
-          ],
-        ),
+          );
+        },
       ),
     );
   }

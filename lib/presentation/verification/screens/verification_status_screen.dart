@@ -1,11 +1,27 @@
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
 import '../../../config/app_colors.dart';
 import '../../../config/app_text_styles.dart';
 import '../../common/widgets/status_badge.dart';
+import '../providers/verification_provider.dart';
 import 'package:url_launcher/url_launcher.dart';
 
-class VerificationStatusScreen extends StatelessWidget {
+class VerificationStatusScreen extends StatefulWidget {
   const VerificationStatusScreen({super.key});
+
+  @override
+  State<VerificationStatusScreen> createState() =>
+      _VerificationStatusScreenState();
+}
+
+class _VerificationStatusScreenState extends State<VerificationStatusScreen> {
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      context.read<VerificationViewModel>().fetchStatus();
+    });
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -24,26 +40,86 @@ class VerificationStatusScreen extends StatelessWidget {
         ),
         centerTitle: true,
       ),
-      body: SingleChildScrollView(
-        padding: const EdgeInsets.all(24),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            _buildStatusCard(),
-            const SizedBox(height: 24),
-            _buildTimeline(),
-            const SizedBox(height: 24),
-            _buildDocumentChecklist(),
-            const SizedBox(height: 24),
-            _buildSupportCard(context),
-          ],
-        ),
+      body: Consumer<VerificationViewModel>(
+        builder: (context, viewModel, child) {
+          if (viewModel.isLoading && viewModel.status == null) {
+            return const Center(child: CircularProgressIndicator());
+          }
+
+          if (viewModel.error != null && viewModel.status == null) {
+            return Center(
+              child: Column(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  Text('Error: ${viewModel.error}'),
+                  ElevatedButton(
+                    onPressed: () => viewModel.fetchStatus(),
+                    child: const Text('Retry'),
+                  ),
+                ],
+              ),
+            );
+          }
+
+          final status = viewModel.status;
+          if (status == null) {
+            return const Center(child: Text('No verification data found'));
+          }
+
+          return RefreshIndicator(
+            onRefresh: () => viewModel.fetchStatus(),
+            child: SingleChildScrollView(
+              padding: const EdgeInsets.all(24),
+              physics: const AlwaysScrollableScrollPhysics(),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  _buildStatusCard(status.status),
+                  const SizedBox(height: 24),
+                  _buildTimeline(status.status),
+                  const SizedBox(height: 24),
+                  _buildDocumentChecklist(status.documents),
+                  const SizedBox(height: 24),
+                  _buildSupportCard(context),
+                ],
+              ),
+            ),
+          );
+        },
       ),
     );
   }
 
-  Widget _buildStatusCard() {
+  Widget _buildStatusCard(String status) {
+    IconData icon;
+    String title;
+    String subtitle;
+
+    switch (status.toLowerCase()) {
+      case 'verified':
+        icon = Icons.verified_rounded;
+        title = 'Verified';
+        subtitle = 'Your business is now verified';
+        break;
+      case 'rejected':
+        icon = Icons.error_outline_rounded;
+        title = 'Rejected';
+        subtitle = 'Please check and re-upload documents';
+        break;
+      case 'under_review':
+      case 'pending':
+        icon = Icons.hourglass_empty_rounded;
+        title = 'Under Review';
+        subtitle = 'Your documents are being verified';
+        break;
+      default:
+        icon = Icons.info_outline_rounded;
+        title = 'Not Started';
+        subtitle = 'Please upload documents to start verification';
+    }
+
     return Container(
+      width: double.infinity,
       padding: const EdgeInsets.all(24),
       decoration: BoxDecoration(
         gradient: LinearGradient(
@@ -62,15 +138,11 @@ class VerificationStatusScreen extends StatelessWidget {
               color: Colors.white.withValues(alpha: 0.2),
               borderRadius: BorderRadius.circular(16),
             ),
-            child: const Icon(
-              Icons.hourglass_empty_rounded,
-              size: 48,
-              color: Colors.white,
-            ),
+            child: Icon(icon, size: 48, color: Colors.white),
           ),
           const SizedBox(height: 16),
           Text(
-            'Under Review',
+            title,
             style: AppTextStyles.h1.copyWith(
               color: Colors.white,
               fontWeight: FontWeight.w900,
@@ -78,34 +150,37 @@ class VerificationStatusScreen extends StatelessWidget {
           ),
           const SizedBox(height: 8),
           Text(
-            'Your documents are being verified',
+            subtitle,
             style: AppTextStyles.bodyMedium.copyWith(
               color: Colors.white.withValues(alpha: 0.9),
               fontWeight: FontWeight.w600,
             ),
             textAlign: TextAlign.center,
           ),
-          const SizedBox(height: 16),
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-            decoration: BoxDecoration(
-              color: Colors.white.withValues(alpha: 0.2),
-              borderRadius: BorderRadius.circular(12),
-            ),
-            child: Text(
-              'Estimated time: 2-3 business days',
-              style: AppTextStyles.bodySmall.copyWith(
-                color: Colors.white,
-                fontWeight: FontWeight.w700,
+          if (status.toLowerCase() != 'verified') ...[
+            const SizedBox(height: 16),
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+              decoration: BoxDecoration(
+                color: Colors.white.withValues(alpha: 0.2),
+                borderRadius: BorderRadius.circular(12),
+              ),
+              child: Text(
+                'Estimated time: 2-3 business days',
+                style: AppTextStyles.bodySmall.copyWith(
+                  color: Colors.white,
+                  fontWeight: FontWeight.w700,
+                ),
               ),
             ),
-          ),
+          ],
         ],
       ),
     );
   }
 
-  Widget _buildTimeline() {
+  Widget _buildTimeline(String status) {
+    final lowerStatus = status.toLowerCase();
     return Container(
       padding: const EdgeInsets.all(20),
       decoration: BoxDecoration(
@@ -121,19 +196,22 @@ class VerificationStatusScreen extends StatelessWidget {
             style: AppTextStyles.h3.copyWith(fontWeight: FontWeight.w900),
           ),
           const SizedBox(height: 20),
-          _buildTimelineItem(
-            'Application Submitted',
-            'Jan 8, 2026 at 10:15 AM',
-            true,
-            true,
-          ),
+          _buildTimelineItem('Application Submitted', '', true, false),
           _buildTimelineItem(
             'Documents Under Review',
-            'In progress...',
-            true,
-            false,
+            lowerStatus == 'pending' || lowerStatus == 'under_review'
+                ? 'In progress...'
+                : '',
+            lowerStatus != 'not_started',
+            lowerStatus == 'pending' || lowerStatus == 'under_review',
           ),
-          _buildTimelineItem('Verification Complete', 'Pending', false, false),
+          _buildTimelineItem(
+            'Verification Complete',
+            lowerStatus == 'verified' ? 'Completed' : 'Pending',
+            lowerStatus == 'verified',
+            false,
+            isLast: true,
+          ),
         ],
       ),
     );
@@ -143,8 +221,9 @@ class VerificationStatusScreen extends StatelessWidget {
     String title,
     String subtitle,
     bool isCompleted,
-    bool isLast,
-  ) {
+    bool isInProgress, {
+    bool isLast = false,
+  }) {
     return Row(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -156,12 +235,20 @@ class VerificationStatusScreen extends StatelessWidget {
               decoration: BoxDecoration(
                 color: isCompleted
                     ? AppColors.success
+                    : isInProgress
+                    ? AppColors.primary
                     : AppColors.textTertiary.withValues(alpha: 0.2),
                 shape: BoxShape.circle,
               ),
               child: Icon(
-                isCompleted ? Icons.check : Icons.circle,
-                color: isCompleted ? Colors.white : AppColors.textTertiary,
+                isCompleted
+                    ? Icons.check
+                    : isInProgress
+                    ? Icons.sync
+                    : Icons.circle,
+                color: isCompleted || isInProgress
+                    ? Colors.white
+                    : AppColors.textTertiary,
                 size: 16,
               ),
             ),
@@ -188,13 +275,15 @@ class VerificationStatusScreen extends StatelessWidget {
                     fontWeight: FontWeight.w900,
                   ),
                 ),
-                const SizedBox(height: 4),
-                Text(
-                  subtitle,
-                  style: AppTextStyles.bodySmall.copyWith(
-                    color: AppColors.textTertiary,
+                if (subtitle.isNotEmpty) ...[
+                  const SizedBox(height: 4),
+                  Text(
+                    subtitle,
+                    style: AppTextStyles.bodySmall.copyWith(
+                      color: AppColors.textTertiary,
+                    ),
                   ),
-                ),
+                ],
                 if (!isLast) const SizedBox(height: 16),
               ],
             ),
@@ -204,7 +293,7 @@ class VerificationStatusScreen extends StatelessWidget {
     );
   }
 
-  Widget _buildDocumentChecklist() {
+  Widget _buildDocumentChecklist(List documents) {
     return Container(
       padding: const EdgeInsets.all(20),
       decoration: BoxDecoration(
@@ -220,12 +309,30 @@ class VerificationStatusScreen extends StatelessWidget {
             style: AppTextStyles.h3.copyWith(fontWeight: FontWeight.w900),
           ),
           const SizedBox(height: 16),
-          _buildDocumentItem('GST Certificate', BadgeStatus.underReview),
-          _buildDocumentItem('PAN Card', BadgeStatus.underReview),
-          _buildDocumentItem('Business License', BadgeStatus.underReview),
+          if (documents.isEmpty)
+            const Text('No documents uploaded yet.')
+          else
+            ...documents.map(
+              (doc) =>
+                  _buildDocumentItem(doc.type, _mapBadgeStatus(doc.status)),
+            ),
         ],
       ),
     );
+  }
+
+  BadgeStatus _mapBadgeStatus(String status) {
+    switch (status.toLowerCase()) {
+      case 'verified':
+        return BadgeStatus.verified;
+      case 'rejected':
+        return BadgeStatus.rejected;
+      case 'under_review':
+      case 'pending':
+        return BadgeStatus.underReview;
+      default:
+        return BadgeStatus.pending;
+    }
   }
 
   Widget _buildDocumentItem(String name, BadgeStatus status) {

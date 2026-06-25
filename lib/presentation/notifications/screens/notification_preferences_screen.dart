@@ -114,7 +114,7 @@ class _NotificationPreferencesScreenState
             _preferences[label] = newValue;
           });
         },
-        activeColor: AppColors.primary,
+        activeThumbColor: AppColors.primary,
       ),
     );
   }

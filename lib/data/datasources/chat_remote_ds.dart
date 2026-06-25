@@ -7,6 +7,7 @@ import '../models/chat/chat_model.dart';
 abstract class ChatRemoteDataSource {
   Future<List<InboxModel>> getInbox();
   Future<List<MessageModel>> getMessages(String conversationId);
+  Future<MessageModel> sendMessage(String conversationId, String content);
   Future<void> sendQuickReply(String shortcut, String content);
 }
 
@@ -46,6 +47,26 @@ class ChatRemoteDataSourceImpl implements ChatRemoteDataSource {
       throw ServerException(
         message: _handleError(e, 'Failed to fetch messages'),
       );
+    }
+  }
+
+  @override
+  Future<MessageModel> sendMessage(
+    String conversationId,
+    String content,
+  ) async {
+    try {
+      final response = await dioClient.post(
+        ApiConfig.chatMessages(conversationId),
+        data: {'content': content},
+      );
+      if (response.statusCode == 200 || response.statusCode == 201) {
+        return MessageModel.fromJson(response.data);
+      } else {
+        throw ServerException(message: 'Failed to send message');
+      }
+    } catch (e) {
+      throw ServerException(message: _handleError(e, 'Failed to send message'));
     }
   }
 

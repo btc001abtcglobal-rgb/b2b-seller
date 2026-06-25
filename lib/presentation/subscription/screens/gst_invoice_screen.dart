@@ -26,6 +26,7 @@ class GstInvoiceScreen extends StatelessWidget {
           IconButton(
             icon: const Icon(Icons.share, color: AppColors.textPrimary),
             onPressed: () {
+              // ignore: deprecated_member_use
               Share.share('Here is your GST Invoice #INV-2024-001');
             },
           ),

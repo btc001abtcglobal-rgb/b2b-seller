@@ -134,20 +134,21 @@ class _SessionExpiredScreenState extends State<SessionExpiredScreen> {
                     onPressed: () async {
                       if (_emailController.text.isNotEmpty &&
                           _passwordController.text.isNotEmpty) {
+                        final messenger = ScaffoldMessenger.of(context);
+                        final navigator = Navigator.of(context);
                         final authViewModel = context.read<AuthViewModel>();
                         final success = await authViewModel.login(
                           _emailController.text,
                           _passwordController.text,
                         );
 
-                        if (success && mounted) {
-                          Navigator.pushNamedAndRemoveUntil(
-                            context,
+                        if (success) {
+                          navigator.pushNamedAndRemoveUntil(
                             RouteNames.dashboard,
                             (route) => false,
                           );
-                        } else if (mounted) {
-                          ScaffoldMessenger.of(context).showSnackBar(
+                        } else {
+                          messenger.showSnackBar(
                             SnackBar(
                               content: Text(
                                 authViewModel.error ?? 'Login Failed',

@@ -203,14 +203,22 @@ class _BlockReportBuyerScreenState extends State<BlockReportBuyerScreen> {
             ),
           ),
           const SizedBox(height: 16),
-          ...reasons.map(
-            (reason) => RadioListTile<String>(
-              title: Text(reason),
-              value: reason,
-              groupValue: _selectedReason,
-              onChanged: (val) => setState(() => _selectedReason = val!),
-              activeColor: _isBlock ? AppColors.error : AppColors.warning,
-              contentPadding: EdgeInsets.zero,
+          RadioGroup<String>(
+            groupValue: _selectedReason,
+            onChanged: (val) => setState(() => _selectedReason = val!),
+            child: Column(
+              children: reasons
+                  .map(
+                    (reason) => RadioListTile<String>(
+                      title: Text(reason),
+                      value: reason,
+                      activeColor: _isBlock
+                          ? AppColors.error
+                          : AppColors.warning,
+                      contentPadding: EdgeInsets.zero,
+                    ),
+                  )
+                  .toList(),
             ),
           ),
         ],

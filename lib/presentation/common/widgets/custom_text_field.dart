@@ -14,6 +14,7 @@ class CustomTextField extends StatelessWidget {
   final bool readOnly;
   final VoidCallback? onTap;
   final Widget? suffixIcon;
+  final Function(String)? onChanged;
 
   const CustomTextField({
     super.key,
@@ -28,6 +29,7 @@ class CustomTextField extends StatelessWidget {
     this.readOnly = false,
     this.onTap,
     this.suffixIcon,
+    this.onChanged,
   });
 
   @override
@@ -68,6 +70,7 @@ class CustomTextField extends StatelessWidget {
             keyboardType: keyboardType,
             readOnly: readOnly,
             onTap: onTap,
+            onChanged: onChanged,
             style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 15),
             decoration: InputDecoration(
               hintText: hint,

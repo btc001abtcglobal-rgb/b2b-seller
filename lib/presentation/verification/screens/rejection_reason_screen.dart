@@ -1,8 +1,10 @@
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
 import '../../../config/app_colors.dart';
 import '../../../config/app_text_styles.dart';
 import '../../../routes/route_names.dart';
 import 'package:url_launcher/url_launcher.dart';
+import '../providers/verification_provider.dart';
 
 class RejectionReasonScreen extends StatelessWidget {
   const RejectionReasonScreen({super.key});
@@ -24,27 +26,41 @@ class RejectionReasonScreen extends StatelessWidget {
         ),
         centerTitle: true,
       ),
-      body: SingleChildScrollView(
-        padding: const EdgeInsets.all(24),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            _buildHeader(),
-            const SizedBox(height: 24),
-            _buildRejectionReasons(),
-            const SizedBox(height: 24),
-            _buildActionSteps(),
-            const SizedBox(height: 24),
-            _buildSupportCard(context),
-          ],
-        ),
+      body: Consumer<VerificationViewModel>(
+        builder: (context, viewModel, child) {
+          final status = viewModel.status;
+          final rejectedDocs =
+              status?.documents
+                  .where((doc) => doc.status.toLowerCase() == 'rejected')
+                  .toList() ??
+              [];
+
+          return SingleChildScrollView(
+            padding: const EdgeInsets.all(24),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                _buildHeader(status?.rejectionReason),
+                const SizedBox(height: 24),
+                if (rejectedDocs.isNotEmpty) ...[
+                  _buildRejectionReasons(rejectedDocs),
+                  const SizedBox(height: 24),
+                ],
+                _buildActionSteps(),
+                const SizedBox(height: 24),
+                _buildSupportCard(context),
+              ],
+            ),
+          );
+        },
       ),
       bottomNavigationBar: _buildBottomBar(context),
     );
   }
 
-  Widget _buildHeader() {
+  Widget _buildHeader(String? overallReason) {
     return Container(
+      width: double.infinity,
       padding: const EdgeInsets.all(24),
       decoration: BoxDecoration(
         color: AppColors.error.withValues(alpha: 0.1),
@@ -75,7 +91,7 @@ class RejectionReasonScreen extends StatelessWidget {
           ),
           const SizedBox(height: 8),
           Text(
-            'Please review the issues below and resubmit',
+            overallReason ?? 'Please review the issues below and resubmit',
             style: AppTextStyles.bodyMedium.copyWith(
               color: AppColors.textSecondary,
               fontWeight: FontWeight.w600,
@@ -87,8 +103,9 @@ class RejectionReasonScreen extends StatelessWidget {
     );
   }
 
-  Widget _buildRejectionReasons() {
+  Widget _buildRejectionReasons(List rejectedDocs) {
     return Container(
+      width: double.infinity,
       padding: const EdgeInsets.all(20),
       decoration: BoxDecoration(
         color: Colors.white,
@@ -103,17 +120,11 @@ class RejectionReasonScreen extends StatelessWidget {
             style: AppTextStyles.h3.copyWith(fontWeight: FontWeight.w900),
           ),
           const SizedBox(height: 16),
-          _buildIssueItem(
-            'GST Certificate',
-            'Document is not clear. Please upload a high-resolution image.',
-          ),
-          _buildIssueItem(
-            'PAN Card',
-            'PAN number does not match the business name provided.',
-          ),
-          _buildIssueItem(
-            'Business License',
-            'License has expired. Please upload a valid license.',
+          ...rejectedDocs.map(
+            (doc) => _buildIssueItem(
+              doc.type,
+              doc.rejectionReason ?? 'No specific reason provided.',
+            ),
           ),
         ],
       ),
@@ -162,6 +173,7 @@ class RejectionReasonScreen extends StatelessWidget {
 
   Widget _buildActionSteps() {
     return Container(
+      width: double.infinity,
       padding: const EdgeInsets.all(20),
       decoration: BoxDecoration(
         color: Colors.white,

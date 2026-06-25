@@ -147,7 +147,7 @@ class FeatureRolloutScreen extends StatelessWidget {
           Switch(
             value: isEnabled,
             onChanged: (value) {},
-            activeColor: AppColors.primary,
+            activeThumbColor: AppColors.primary,
           ),
         ],
       ),

@@ -97,7 +97,7 @@ class _ChatSettingsScreenState extends State<ChatSettingsScreen> {
           Switch(
             value: value,
             onChanged: onChanged,
-            activeColor: AppColors.primary,
+            activeThumbColor: AppColors.primary,
           ),
         ],
       ),
@@ -125,7 +125,7 @@ class _ChatSettingsScreenState extends State<ChatSettingsScreen> {
           ),
           const SizedBox(height: 12),
           DropdownButtonFormField<String>(
-            value: _notificationMode,
+            initialValue: _notificationMode,
             decoration: InputDecoration(
               filled: true,
               fillColor: const Color(0xFFF1F5F9),

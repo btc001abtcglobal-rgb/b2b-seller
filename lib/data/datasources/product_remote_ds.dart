@@ -9,7 +9,20 @@ abstract class ProductRemoteDataSource {
   Future<ProductModel> createProduct(ProductModel product);
   Future<ProductModel> updateProduct(String id, ProductModel product);
   Future<void> deleteProduct(String id);
-  Future<void> updatePricing(String id, Map<String, dynamic> pricingData);
+
+  // Granular updates
+  Future<ProductModel> updateBasicInfo(String id, Map<String, dynamic> data);
+  Future<ProductModel> updateMedia(String id, Map<String, dynamic> data);
+  Future<ProductModel> updatePricing(String id, Map<String, dynamic> data);
+  Future<ProductModel> updateSpecifications(
+    String id,
+    Map<String, dynamic> data,
+  );
+  Future<ProductModel> updateActivation(
+    String id,
+    bool isActive,
+    bool isVisible,
+  );
 }
 
 class ProductRemoteDataSourceImpl implements ProductRemoteDataSource {
@@ -22,7 +35,17 @@ class ProductRemoteDataSourceImpl implements ProductRemoteDataSource {
     try {
       final response = await dioClient.get(ApiConfig.products);
       if (response.statusCode == 200) {
-        final List data = response.data;
+        final dynamic responseData = response.data;
+        final List data;
+        if (responseData is List) {
+          data = responseData;
+        } else if (responseData is Map && responseData['items'] != null) {
+          data = responseData['items'];
+        } else if (responseData is Map && responseData['data'] != null) {
+          data = responseData['data'];
+        } else {
+          data = [];
+        }
         return data.map((json) => ProductModel.fromJson(json)).toList();
       } else {
         throw ServerException(message: 'Failed to fetch products');
@@ -87,21 +110,101 @@ class ProductRemoteDataSourceImpl implements ProductRemoteDataSource {
   }
 
   @override
-  Future<void> updatePricing(
+  Future<ProductModel> updatePricing(
     String id,
-    Map<String, dynamic> pricingData,
+    Map<String, dynamic> data,
   ) async {
     try {
       final response = await dioClient.patch(
-        ApiConfig.productPricing(id),
-        data: pricingData,
+        '/products/$id/pricing',
+        data: data,
       );
-      if (response.statusCode != 200) {
+      if (response.statusCode == 200) {
+        return ProductModel.fromJson(response.data);
+      } else {
         throw ServerException(message: 'Failed to update pricing');
       }
     } catch (e) {
       throw ServerException(
         message: _handleError(e, 'Failed to update pricing'),
+      );
+    }
+  }
+
+  @override
+  Future<ProductModel> updateBasicInfo(
+    String id,
+    Map<String, dynamic> data,
+  ) async {
+    try {
+      final response = await dioClient.patch('/products/$id/basic', data: data);
+      if (response.statusCode == 200) {
+        return ProductModel.fromJson(response.data);
+      } else {
+        throw ServerException(message: 'Failed to update basic info');
+      }
+    } catch (e) {
+      throw ServerException(
+        message: _handleError(e, 'Failed to update basic info'),
+      );
+    }
+  }
+
+  @override
+  Future<ProductModel> updateMedia(String id, Map<String, dynamic> data) async {
+    try {
+      final response = await dioClient.patch('/products/$id/media', data: data);
+      if (response.statusCode == 200) {
+        return ProductModel.fromJson(response.data);
+      } else {
+        throw ServerException(message: 'Failed to update media');
+      }
+    } catch (e) {
+      throw ServerException(message: _handleError(e, 'Failed to update media'));
+    }
+  }
+
+  @override
+  Future<ProductModel> updateSpecifications(
+    String id,
+    Map<String, dynamic> data,
+  ) async {
+    try {
+      final response = await dioClient.patch(
+        '/products/$id/specifications',
+        data: data,
+      );
+      if (response.statusCode == 200) {
+        return ProductModel.fromJson(response.data);
+      } else {
+        throw ServerException(message: 'Failed to update specifications');
+      }
+    } catch (e) {
+      throw ServerException(
+        message: _handleError(e, 'Failed to update specifications'),
+      );
+    }
+  }
+
+  @override
+  Future<ProductModel> updateActivation(
+    String id,
+    bool isActive,
+    bool isVisible,
+  ) async {
+    try {
+      final response = await dioClient.patch(
+        '/products/$id/activation',
+        data: {'is_active': isActive, 'is_visible': isVisible},
+      );
+      if (response.statusCode == 200) {
+        return ProductModel.fromJson(response.data);
+      } else {
+        throw ServerException(message: 'Failed to update activation');
+      }
+    } catch (e) {
+      throw ServerException(
+        message: _handleError(e, 'Failed to update activation'),
       );
     }
   }

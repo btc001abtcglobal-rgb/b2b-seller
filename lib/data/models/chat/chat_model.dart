@@ -4,6 +4,8 @@ class InboxModel {
   final String? lastMessage;
   final DateTime? lastMessageTime;
   final int unreadCount;
+  final bool? isEnquiry;
+  final String? otherParticipantName;
 
   InboxModel({
     required this.conversationId,
@@ -11,6 +13,8 @@ class InboxModel {
     this.lastMessage,
     this.lastMessageTime,
     this.unreadCount = 0,
+    this.isEnquiry,
+    this.otherParticipantName,
   });
 
   factory InboxModel.fromJson(Map<String, dynamic> json) {
@@ -22,6 +26,9 @@ class InboxModel {
           ? DateTime.parse(json['last_message_time'])
           : null,
       unreadCount: json['unread_count'] ?? 0,
+      isEnquiry: json['is_enquiry'],
+      otherParticipantName:
+          json['other_participant_name'] ?? json['buyer_name'],
     );
   }
 }

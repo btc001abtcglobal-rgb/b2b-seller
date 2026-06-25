@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
 import '../../../config/app_colors.dart';
 import '../../../config/app_text_styles.dart';
 import '../../../routes/route_names.dart';
+import '../../business_profile/providers/business_provider.dart';
 
 class ServiceAreaScreen extends StatefulWidget {
   const ServiceAreaScreen({super.key});
@@ -50,122 +52,134 @@ class _ServiceAreaScreenState extends State<ServiceAreaScreen> {
         ),
         centerTitle: true,
       ),
-      body: SingleChildScrollView(
-        padding: const EdgeInsets.all(24),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              'Where do you serve?',
-              style: AppTextStyles.h1.copyWith(
-                fontSize: 28,
-                fontWeight: FontWeight.w900,
-              ),
-            ),
-            const SizedBox(height: 8),
-            Text(
-              'Select the locations where you provide services.',
-              style: AppTextStyles.bodyMedium.copyWith(
-                color: AppColors.textTertiary,
-                fontWeight: FontWeight.w600,
-              ),
-            ),
-            const SizedBox(height: 32),
-            Container(
-              padding: const EdgeInsets.all(16),
-              decoration: BoxDecoration(
-                color: AppColors.primary.withValues(alpha: 0.05),
-                borderRadius: BorderRadius.circular(16),
-                border: Border.all(
-                  color: AppColors.primary.withValues(alpha: 0.2),
-                ),
-              ),
-              child: Row(
-                children: [
-                  Checkbox(
-                    value: _serveAllIndia,
-                    onChanged: (val) => setState(() => _serveAllIndia = val!),
-                    activeColor: AppColors.primary,
+      body: Consumer<BusinessViewModel>(
+        builder: (context, viewModel, child) {
+          return SingleChildScrollView(
+            padding: const EdgeInsets.all(24),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                if (viewModel.isLoading) const LinearProgressIndicator(),
+                Text(
+                  'Where do you serve?',
+                  style: AppTextStyles.h1.copyWith(
+                    fontSize: 28,
+                    fontWeight: FontWeight.w900,
                   ),
-                  Expanded(
-                    child: Text(
-                      'I serve entire India',
-                      style: AppTextStyles.bodyMedium.copyWith(
+                ),
+                const SizedBox(height: 8),
+                Text(
+                  'Select the locations where you provide services.',
+                  style: AppTextStyles.bodyMedium.copyWith(
+                    color: AppColors.textTertiary,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+                const SizedBox(height: 32),
+                Container(
+                  padding: const EdgeInsets.all(16),
+                  decoration: BoxDecoration(
+                    color: AppColors.primary.withValues(alpha: 0.05),
+                    borderRadius: BorderRadius.circular(16),
+                    border: Border.all(
+                      color: AppColors.primary.withValues(alpha: 0.2),
+                    ),
+                  ),
+                  child: Row(
+                    children: [
+                      Checkbox(
+                        value: _serveAllIndia,
+                        onChanged: (val) =>
+                            setState(() => _serveAllIndia = val!),
+                        activeColor: AppColors.primary,
+                      ),
+                      Expanded(
+                        child: Text(
+                          'I serve entire India',
+                          style: AppTextStyles.bodyMedium.copyWith(
+                            fontWeight: FontWeight.w900,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                if (!_serveAllIndia) ...[
+                  const SizedBox(height: 24),
+                  Text(
+                    'Select States',
+                    style: AppTextStyles.h3.copyWith(
+                      fontWeight: FontWeight.w900,
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                  Wrap(
+                    spacing: 8,
+                    runSpacing: 8,
+                    children: _states
+                        .map((state) => _buildStateChip(state))
+                        .toList(),
+                  ),
+                  if (_selectedStates.isNotEmpty) ...[
+                    const SizedBox(height: 24),
+                    Text(
+                      'Select Cities (Optional)',
+                      style: AppTextStyles.h3.copyWith(
                         fontWeight: FontWeight.w900,
                       ),
                     ),
-                  ),
+                    const SizedBox(height: 12),
+                    ..._selectedStates.map((state) => _buildCitySection(state)),
+                  ],
                 ],
-              ),
-            ),
-            if (!_serveAllIndia) ...[
-              const SizedBox(height: 24),
-              Text(
-                'Select States',
-                style: AppTextStyles.h3.copyWith(fontWeight: FontWeight.w900),
-              ),
-              const SizedBox(height: 12),
-              Wrap(
-                spacing: 8,
-                runSpacing: 8,
-                children: _states
-                    .map((state) => _buildStateChip(state))
-                    .toList(),
-              ),
-              if (_selectedStates.isNotEmpty) ...[
-                const SizedBox(height: 24),
-                Text(
-                  'Select Cities (Optional)',
-                  style: AppTextStyles.h3.copyWith(fontWeight: FontWeight.w900),
-                ),
-                const SizedBox(height: 12),
-                ..._selectedStates.map((state) => _buildCitySection(state)),
-              ],
-            ],
-            if (_selectedStates.isNotEmpty || _serveAllIndia) ...[
-              const SizedBox(height: 32),
-              Container(
-                padding: const EdgeInsets.all(16),
-                decoration: BoxDecoration(
-                  color: AppColors.success.withValues(alpha: 0.1),
-                  borderRadius: BorderRadius.circular(16),
-                ),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Row(
+                if (_selectedStates.isNotEmpty || _serveAllIndia) ...[
+                  const SizedBox(height: 32),
+                  Container(
+                    padding: const EdgeInsets.all(16),
+                    decoration: BoxDecoration(
+                      color: AppColors.success.withValues(alpha: 0.1),
+                      borderRadius: BorderRadius.circular(16),
+                    ),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        const Icon(
-                          Icons.check_circle,
-                          color: AppColors.success,
+                        Row(
+                          children: [
+                            const Icon(
+                              Icons.check_circle,
+                              color: AppColors.success,
+                            ),
+                            const SizedBox(width: 8),
+                            Text(
+                              'Service Area Summary',
+                              style: AppTextStyles.bodyMedium.copyWith(
+                                color: AppColors.success,
+                                fontWeight: FontWeight.w900,
+                              ),
+                            ),
+                          ],
                         ),
-                        const SizedBox(width: 8),
+                        const SizedBox(height: 8),
                         Text(
-                          'Service Area Summary',
-                          style: AppTextStyles.bodyMedium.copyWith(
-                            color: AppColors.success,
-                            fontWeight: FontWeight.w900,
+                          _serveAllIndia
+                              ? 'Serving all of India'
+                              : '${_selectedStates.length} states, ${_selectedCities.length} cities',
+                          style: AppTextStyles.bodySmall.copyWith(
+                            color: AppColors.textSecondary,
                           ),
                         ),
                       ],
                     ),
-                    const SizedBox(height: 8),
-                    Text(
-                      _serveAllIndia
-                          ? 'Serving all of India'
-                          : '${_selectedStates.length} states, ${_selectedCities.length} cities',
-                      style: AppTextStyles.bodySmall.copyWith(
-                        color: AppColors.textSecondary,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ],
-          ],
-        ),
+                  ),
+                ],
+              ],
+            ),
+          );
+        },
       ),
-      bottomNavigationBar: _buildBottomBar(),
+      bottomNavigationBar: Consumer<BusinessViewModel>(
+        builder: (context, viewModel, child) => _buildBottomBar(viewModel),
+      ),
     );
   }
 
@@ -181,7 +195,6 @@ class _ServiceAreaScreenState extends State<ServiceAreaScreen> {
             _selectedStates.add(state);
           } else {
             _selectedStates.remove(state);
-            // Remove cities of this state
             _cities[state]?.forEach(_selectedCities.remove);
           }
         });
@@ -245,7 +258,7 @@ class _ServiceAreaScreenState extends State<ServiceAreaScreen> {
     );
   }
 
-  Widget _buildBottomBar() {
+  Widget _buildBottomBar(BusinessViewModel viewModel) {
     final canProceed = _serveAllIndia || _selectedStates.isNotEmpty;
 
     return Container(
@@ -263,7 +276,9 @@ class _ServiceAreaScreenState extends State<ServiceAreaScreen> {
       child: SizedBox(
         width: double.infinity,
         child: ElevatedButton(
-          onPressed: canProceed ? _submit : null,
+          onPressed: canProceed && !viewModel.isLoading
+              ? () => _submit(viewModel)
+              : null,
           style: ElevatedButton.styleFrom(
             backgroundColor: AppColors.primary,
             foregroundColor: Colors.white,
@@ -275,16 +290,31 @@ class _ServiceAreaScreenState extends State<ServiceAreaScreen> {
             shadowColor: AppColors.primary.withValues(alpha: 0.3),
             disabledBackgroundColor: AppColors.textTertiary,
           ),
-          child: const Text(
-            'Submit for Verification',
-            style: TextStyle(fontWeight: FontWeight.w900, fontSize: 16),
+          child: Text(
+            viewModel.isLoading ? 'Processing...' : 'Submit for Verification',
+            style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 16),
           ),
         ),
       ),
     );
   }
 
-  void _submit() {
-    Navigator.pushNamed(context, RouteNames.verificationStatus);
+  void _submit(BusinessViewModel viewModel) async {
+    final success = await viewModel.updateProfile({
+      'service_all_india': _serveAllIndia,
+      'service_states': _selectedStates.toList(),
+      'service_cities': _selectedCities.toList(),
+    });
+
+    if (success && mounted) {
+      Navigator.pushNamed(context, RouteNames.verificationStatus);
+    } else if (mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('Failed to update service area: ${viewModel.error}'),
+          backgroundColor: Colors.red,
+        ),
+      );
+    }
   }
 }

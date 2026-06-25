@@ -1,10 +1,16 @@
 import 'package:flutter/material.dart';
-import 'package:url_launcher/url_launcher.dart';
+import 'package:provider/provider.dart';
+
 import '../../../config/app_colors.dart';
 import '../../../config/app_text_styles.dart';
+import '../providers/chat_provider.dart';
+import '../../../domain/entities/chat/chat.dart';
 
 class ChatScreen extends StatefulWidget {
-  const ChatScreen({super.key});
+  final String chatId;
+  final String name;
+
+  const ChatScreen({super.key, required this.chatId, required this.name});
 
   @override
   State<ChatScreen> createState() => _ChatScreenState();
@@ -14,24 +20,13 @@ class _ChatScreenState extends State<ChatScreen> {
   final _messageController = TextEditingController();
   final _scrollController = ScrollController();
 
-  final List<Map<String, dynamic>> _messages = [
-    {
-      'text': 'Hi, I need some industrial equipment',
-      'isSent': false,
-      'time': '10:25 AM',
-    },
-    {
-      'text': 'Hello! I can help you with that. What are you looking for?',
-      'isSent': true,
-      'time': '10:26 AM',
-    },
-    {'text': 'I need a lathe machine', 'isSent': false, 'time': '10:27 AM'},
-    {
-      'text': 'Great! We have several options. What is your budget?',
-      'isSent': true,
-      'time': '10:28 AM',
-    },
-  ];
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      context.read<ChatViewModel>().fetchMessages(widget.chatId);
+    });
+  }
 
   @override
   void dispose() {
@@ -40,24 +35,30 @@ class _ChatScreenState extends State<ChatScreen> {
     super.dispose();
   }
 
+  void _scrollToBottom() {
+    if (_scrollController.hasClients) {
+      _scrollController.animateTo(
+        _scrollController.position.maxScrollExtent + 100,
+        duration: const Duration(milliseconds: 300),
+        curve: Curves.easeOut,
+      );
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: const Color(0xFFF8F9FA),
+      backgroundColor: const Color(0xFFF8FAFC),
       appBar: AppBar(
         backgroundColor: Colors.white,
-        elevation: 1,
-        leading: IconButton(
-          icon: const Icon(Icons.arrow_back, color: AppColors.textPrimary),
-          onPressed: () => Navigator.pop(context),
-        ),
+        elevation: 0,
         title: Row(
           children: [
             CircleAvatar(
               radius: 18,
               backgroundColor: AppColors.primary.withValues(alpha: 0.1),
               child: Text(
-                'R',
+                widget.name[0],
                 style: AppTextStyles.bodyMedium.copyWith(
                   color: AppColors.primary,
                   fontWeight: FontWeight.w900,
@@ -70,16 +71,16 @@ class _ChatScreenState extends State<ChatScreen> {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
-                    'Rajesh Kumar',
+                    widget.name,
                     style: AppTextStyles.bodyMedium.copyWith(
                       fontWeight: FontWeight.w900,
                     ),
                   ),
                   Text(
-                    'Online',
+                    'Active Now',
                     style: AppTextStyles.bodySmall.copyWith(
                       color: AppColors.success,
-                      fontSize: 11,
+                      fontSize: 10,
                     ),
                   ),
                 ],
@@ -89,42 +90,45 @@ class _ChatScreenState extends State<ChatScreen> {
         ),
         actions: [
           IconButton(
-            icon: const Icon(Icons.phone, color: AppColors.primary),
-            onPressed: () async {
-              final Uri launchUri = Uri(
-                scheme: 'tel',
-                path: '+919876543210', // Replace with real number
-              );
-              if (await canLaunchUrl(launchUri)) {
-                await launchUrl(launchUri);
-              } else {
-                if (context.mounted) {
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    const SnackBar(content: Text('Could not launch dialer')),
-                  );
-                }
-              }
-            },
+            icon: const Icon(Icons.phone_outlined, color: AppColors.primary),
+            onPressed: () {},
           ),
           IconButton(
             icon: const Icon(Icons.more_vert, color: AppColors.textPrimary),
-            onPressed: () {
-              ScaffoldMessenger.of(
-                context,
-              ).showSnackBar(const SnackBar(content: Text('More options')));
-            },
+            onPressed: () {},
           ),
         ],
       ),
       body: Column(
         children: [
           Expanded(
-            child: ListView.builder(
-              controller: _scrollController,
-              padding: const EdgeInsets.all(16),
-              itemCount: _messages.length,
-              itemBuilder: (context, index) =>
-                  _buildMessageBubble(_messages[index]),
+            child: Consumer<ChatViewModel>(
+              builder: (context, chatVm, child) {
+                if (chatVm.isLoading && chatVm.currentMessages.isEmpty) {
+                  return const Center(child: CircularProgressIndicator());
+                }
+
+                if (chatVm.currentMessages.isEmpty) {
+                  return const Center(
+                    child: Text('No messages yet. Start the conversation!'),
+                  );
+                }
+
+                // Scroll to bottom after frame
+                WidgetsBinding.instance.addPostFrameCallback(
+                  (_) => _scrollToBottom(),
+                );
+
+                return ListView.builder(
+                  controller: _scrollController,
+                  padding: const EdgeInsets.all(20),
+                  itemCount: chatVm.currentMessages.length,
+                  itemBuilder: (context, index) {
+                    final message = chatVm.currentMessages[index];
+                    return _buildMessageBubble(message);
+                  },
+                );
+              },
             ),
           ),
           _buildInputBar(),
@@ -133,157 +137,123 @@ class _ChatScreenState extends State<ChatScreen> {
     );
   }
 
-  Widget _buildMessageBubble(Map<String, dynamic> message) {
-    final isSent = message['isSent'];
+  Widget _buildMessageBubble(Message message) {
+    final isMe = message.isMe;
 
     return Align(
-      alignment: isSent ? Alignment.centerRight : Alignment.centerLeft,
-      child: Container(
-        margin: const EdgeInsets.only(bottom: 12),
-        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-        constraints: BoxConstraints(
-          maxWidth: MediaQuery.of(context).size.width * 0.75,
-        ),
-        decoration: BoxDecoration(
-          color: isSent ? AppColors.primary : Colors.white,
-          borderRadius: BorderRadius.only(
-            topLeft: const Radius.circular(16),
-            topRight: const Radius.circular(16),
-            bottomLeft: Radius.circular(isSent ? 16 : 4),
-            bottomRight: Radius.circular(isSent ? 4 : 16),
-          ),
-          boxShadow: [
-            BoxShadow(
-              color: Colors.black.withValues(alpha: 0.05),
-              blurRadius: 4,
-              offset: const Offset(0, 2),
+      alignment: isMe ? Alignment.centerRight : Alignment.centerLeft,
+      child: Column(
+        crossAxisAlignment: isMe
+            ? CrossAxisAlignment.end
+            : CrossAxisAlignment.start,
+        children: [
+          Container(
+            margin: const EdgeInsets.only(bottom: 4),
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+            constraints: BoxConstraints(
+              maxWidth: MediaQuery.of(context).size.width * 0.75,
             ),
-          ],
-        ),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              message['text'],
+            decoration: BoxDecoration(
+              color: isMe ? AppColors.primary : Colors.white,
+              borderRadius: BorderRadius.only(
+                topLeft: const Radius.circular(20),
+                topRight: const Radius.circular(20),
+                bottomLeft: Radius.circular(isMe ? 20 : 4),
+                bottomRight: Radius.circular(isMe ? 4 : 20),
+              ),
+              boxShadow: isMe
+                  ? []
+                  : [
+                      BoxShadow(
+                        color: Colors.black.withValues(alpha: 0.05),
+                        blurRadius: 10,
+                        offset: const Offset(0, 4),
+                      ),
+                    ],
+            ),
+            child: Text(
+              message.content,
               style: AppTextStyles.bodyMedium.copyWith(
-                color: isSent ? Colors.white : AppColors.textPrimary,
+                color: isMe ? Colors.white : AppColors.textPrimary,
                 fontWeight: FontWeight.w600,
               ),
             ),
-            const SizedBox(height: 4),
-            Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Text(
-                  message['time'],
-                  style: AppTextStyles.bodySmall.copyWith(
-                    color: isSent
-                        ? Colors.white.withValues(alpha: 0.8)
-                        : AppColors.textTertiary,
-                    fontSize: 10,
-                  ),
-                ),
-                if (isSent) ...[
-                  const SizedBox(width: 4),
-                  Icon(
-                    Icons.done_all,
-                    size: 14,
-                    color: Colors.white.withValues(alpha: 0.8),
-                  ),
-                ],
-              ],
+          ),
+          Padding(
+            padding: const EdgeInsets.only(bottom: 12, left: 4, right: 4),
+            child: Text(
+              '${message.sentAt.hour}:${message.sentAt.minute}',
+              style: TextStyle(color: AppColors.textTertiary, fontSize: 9),
             ),
-          ],
-        ),
+          ),
+        ],
       ),
     );
   }
 
   Widget _buildInputBar() {
     return Container(
-      padding: const EdgeInsets.all(16),
+      padding: EdgeInsets.fromLTRB(
+        20,
+        16,
+        20,
+        MediaQuery.of(context).padding.bottom + 16,
+      ),
       decoration: BoxDecoration(
         color: Colors.white,
         boxShadow: [
           BoxShadow(
             color: Colors.black.withValues(alpha: 0.05),
             blurRadius: 10,
-            offset: const Offset(0, -2),
+            offset: const Offset(0, -5),
           ),
         ],
       ),
       child: Row(
         children: [
-          IconButton(
-            icon: const Icon(Icons.attach_file, color: AppColors.primary),
-            onPressed: () {
-              ScaffoldMessenger.of(context).showSnackBar(
-                const SnackBar(content: Text('Attachment feature coming soon')),
-              );
-            },
-          ),
           Expanded(
-            child: TextField(
-              controller: _messageController,
-              decoration: InputDecoration(
-                hintText: 'Type a message...',
-                hintStyle: const TextStyle(
-                  color: AppColors.textTertiary,
-                  fontWeight: FontWeight.normal,
-                ),
-                filled: true,
-                fillColor: const Color(0xFFF1F5F9),
-                border: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(24),
-                  borderSide: BorderSide.none,
-                ),
-                contentPadding: const EdgeInsets.symmetric(
-                  horizontal: 20,
-                  vertical: 12,
-                ),
+            child: Container(
+              decoration: BoxDecoration(
+                color: const Color(0xFFF1F5F9),
+                borderRadius: BorderRadius.circular(24),
               ),
-              maxLines: null,
+              child: TextField(
+                controller: _messageController,
+                decoration: const InputDecoration(
+                  hintText: 'Type your message...',
+                  border: InputBorder.none,
+                  contentPadding: EdgeInsets.symmetric(
+                    horizontal: 20,
+                    vertical: 12,
+                  ),
+                ),
+                maxLines: null,
+              ),
             ),
           ),
-          const SizedBox(width: 8),
-          Container(
-            decoration: BoxDecoration(
-              color: AppColors.primary,
-              shape: BoxShape.circle,
-              boxShadow: [
-                BoxShadow(
-                  color: AppColors.primary.withValues(alpha: 0.3),
-                  blurRadius: 8,
-                  offset: const Offset(0, 4),
-                ),
-              ],
-            ),
-            child: IconButton(
-              icon: const Icon(Icons.send, color: Colors.white),
-              onPressed: _sendMessage,
+          const SizedBox(width: 12),
+          GestureDetector(
+            onTap: () {
+              if (_messageController.text.trim().isNotEmpty) {
+                context.read<ChatViewModel>().sendMessage(
+                  widget.chatId,
+                  _messageController.text.trim(),
+                );
+                _messageController.clear();
+              }
+            },
+            child: CircleAvatar(
+              radius: 24,
+              backgroundColor: AppColors.primary,
+              child: const Icon(
+                Icons.send_rounded,
+                color: Colors.white,
+                size: 20,
+              ),
             ),
           ),
         ],
       ),
-    );
-  }
-
-  void _sendMessage() {
-    if (_messageController.text.trim().isEmpty) return;
-
-    setState(() {
-      _messages.add({
-        'text': _messageController.text,
-        'isSent': true,
-        'time': 'Now',
-      });
-    });
-
-    _messageController.clear();
-    _scrollController.animateTo(
-      _scrollController.position.maxScrollExtent + 100,
-      duration: const Duration(milliseconds: 300),
-      curve: Curves.easeOut,
     );
   }
 }

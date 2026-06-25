@@ -1,47 +1,92 @@
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
 import '../../../config/app_colors.dart';
 import '../../../config/app_text_styles.dart';
 import '../../../routes/route_names.dart';
+import '../../../domain/entities/business_entity.dart';
 import '../../common/widgets/status_badge.dart';
 import '../../common/widgets/section_header.dart';
+import '../providers/business_provider.dart';
 
-class ViewProfileScreen extends StatelessWidget {
+class ViewProfileScreen extends StatefulWidget {
   const ViewProfileScreen({super.key});
+
+  @override
+  State<ViewProfileScreen> createState() => _ViewProfileScreenState();
+}
+
+class _ViewProfileScreenState extends State<ViewProfileScreen> {
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      context.read<BusinessViewModel>().fetchProfile();
+    });
+  }
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: AppColors.background,
-      body: CustomScrollView(
-        slivers: [
-          _buildAppBar(context),
-          SliverToBoxAdapter(
-            child: Column(
-              children: [
-                _buildProfileHeader(),
-                _buildStatsRow(),
-                const SizedBox(height: 24),
-                _buildActionButtons(context),
-                const SizedBox(height: 24),
-                _buildAboutSection(),
-                const SizedBox(height: 20),
-                _buildProductsSection(context),
-                const SizedBox(height: 20),
-                _buildCertificationsSection(),
-                const SizedBox(height: 20),
-                _buildContactSection(),
-                const SizedBox(height: 20),
-                _buildWorkingHoursSection(),
-                const SizedBox(height: 40),
-              ],
-            ),
-          ),
-        ],
+      body: Consumer<BusinessViewModel>(
+        builder: (context, viewModel, child) {
+          if (viewModel.isLoading && viewModel.business == null) {
+            return const Center(child: CircularProgressIndicator());
+          }
+
+          if (viewModel.error != null && viewModel.business == null) {
+            return Center(
+              child: Column(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  Text('Error: ${viewModel.error}'),
+                  const SizedBox(height: 16),
+                  ElevatedButton(
+                    onPressed: () => viewModel.fetchProfile(),
+                    child: const Text('Retry'),
+                  ),
+                ],
+              ),
+            );
+          }
+
+          final business = viewModel.business;
+          if (business == null) {
+            return const Center(child: Text('No profile data found'));
+          }
+
+          return CustomScrollView(
+            slivers: [
+              _buildAppBar(context, business),
+              SliverToBoxAdapter(
+                child: Column(
+                  children: [
+                    _buildProfileHeader(business),
+                    _buildStatsRow(business),
+                    const SizedBox(height: 24),
+                    _buildActionButtons(context),
+                    const SizedBox(height: 24),
+                    _buildAboutSection(business),
+                    const SizedBox(height: 20),
+                    _buildProductsSection(context),
+                    const SizedBox(height: 20),
+                    _buildCertificationsSection(business),
+                    const SizedBox(height: 20),
+                    _buildContactSection(business),
+                    const SizedBox(height: 20),
+                    _buildWorkingHoursSection(business),
+                    const SizedBox(height: 40),
+                  ],
+                ),
+              ),
+            ],
+          );
+        },
       ),
     );
   }
 
-  Widget _buildAppBar(BuildContext context) {
+  Widget _buildAppBar(BuildContext context, BusinessEntity business) {
     return SliverAppBar(
       expandedHeight: 200,
       pinned: true,
@@ -92,15 +137,30 @@ class ViewProfileScreen extends StatelessWidget {
           fit: StackFit.expand,
           children: [
             // Banner Image
-            Container(
-              decoration: BoxDecoration(
-                gradient: LinearGradient(
-                  begin: Alignment.topLeft,
-                  end: Alignment.bottomRight,
-                  colors: AppColors.welcomeGradient,
+            if (business.bannerUrl != null)
+              Image.network(
+                business.bannerUrl!,
+                fit: BoxFit.cover,
+                errorBuilder: (context, error, stackTrace) => Container(
+                  decoration: BoxDecoration(
+                    gradient: LinearGradient(
+                      begin: Alignment.topLeft,
+                      end: Alignment.bottomRight,
+                      colors: AppColors.welcomeGradient,
+                    ),
+                  ),
+                ),
+              )
+            else
+              Container(
+                decoration: BoxDecoration(
+                  gradient: LinearGradient(
+                    begin: Alignment.topLeft,
+                    end: Alignment.bottomRight,
+                    colors: AppColors.welcomeGradient,
+                  ),
                 ),
               ),
-            ),
             // Overlay gradient
             Container(
               decoration: BoxDecoration(
@@ -120,7 +180,7 @@ class ViewProfileScreen extends StatelessWidget {
     );
   }
 
-  Widget _buildProfileHeader() {
+  Widget _buildProfileHeader(BusinessEntity business) {
     return Transform.translate(
       offset: const Offset(0, -50),
       child: Column(
@@ -140,17 +200,31 @@ class ViewProfileScreen extends StatelessWidget {
                 color: AppColors.primary.withValues(alpha: 0.1),
                 borderRadius: BorderRadius.circular(20),
               ),
-              child: const Icon(
-                Icons.business,
-                size: 50,
-                color: AppColors.primary,
-              ),
+              child: business.logoUrl != null
+                  ? ClipRRect(
+                      borderRadius: BorderRadius.circular(20),
+                      child: Image.network(
+                        business.logoUrl!,
+                        fit: BoxFit.cover,
+                        errorBuilder: (context, error, stackTrace) =>
+                            const Icon(
+                              Icons.business,
+                              size: 50,
+                              color: AppColors.primary,
+                            ),
+                      ),
+                    )
+                  : const Icon(
+                      Icons.business,
+                      size: 50,
+                      color: AppColors.primary,
+                    ),
             ),
           ),
           const SizedBox(height: 16),
           // Business Name
           Text(
-            'ABC Industrial Solutions',
+            business.name,
             style: AppTextStyles.h1.copyWith(
               fontSize: 24,
               fontWeight: FontWeight.w900,
@@ -160,7 +234,7 @@ class ViewProfileScreen extends StatelessWidget {
           const SizedBox(height: 8),
           // Tagline
           Text(
-            'Premium Industrial Equipment Supplier',
+            business.slug ?? business.industry ?? 'Verified Seller',
             style: AppTextStyles.bodyMedium.copyWith(
               color: AppColors.textSecondary,
               fontWeight: FontWeight.w600,
@@ -169,26 +243,37 @@ class ViewProfileScreen extends StatelessWidget {
           ),
           const SizedBox(height: 12),
           // Verification Badge
-          const StatusBadge(status: BadgeStatus.verified),
+          if (business.isActive ?? false)
+            const StatusBadge(status: BadgeStatus.verified),
         ],
       ),
     );
   }
 
-  Widget _buildStatsRow() {
+  Widget _buildStatsRow(BusinessEntity business) {
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 24),
       child: Row(
         children: [
           Expanded(
-            child: _buildStatCard('2.5K', 'Profile Views', Icons.visibility),
+            child: _buildStatCard(
+              '${business.profileCompletionPercentage ?? 0}%',
+              'Profile Completion',
+              Icons.percent,
+            ),
           ),
           const SizedBox(width: 12),
           Expanded(
             child: _buildStatCard('95%', 'Response Rate', Icons.chat_bubble),
           ),
           const SizedBox(width: 12),
-          Expanded(child: _buildStatCard('12', 'Years', Icons.calendar_today)),
+          Expanded(
+            child: _buildStatCard(
+              business.planTier ?? 'Basic',
+              'Plan Tier',
+              Icons.star,
+            ),
+          ),
         ],
       ),
     );
@@ -211,7 +296,9 @@ class ViewProfileScreen extends StatelessWidget {
             style: AppTextStyles.h2.copyWith(
               fontWeight: FontWeight.w900,
               color: AppColors.primary,
+              fontSize: 16,
             ),
+            textAlign: TextAlign.center,
           ),
           const SizedBox(height: 4),
           Text(
@@ -272,7 +359,7 @@ class ViewProfileScreen extends StatelessWidget {
     );
   }
 
-  Widget _buildAboutSection() {
+  Widget _buildAboutSection(BusinessEntity business) {
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 24),
       child: Container(
@@ -288,20 +375,18 @@ class ViewProfileScreen extends StatelessWidget {
             const SectionHeader(title: 'About Us'),
             const SizedBox(height: 12),
             Text(
-              'We are a leading supplier of industrial machinery and equipment with over 12 years of experience. Our commitment to quality and customer satisfaction has made us a trusted partner for businesses across India.',
+              business.businessDescription ??
+                  'No internal description provided. Update your profile to add more information about your business.',
               style: AppTextStyles.bodyMedium.copyWith(
                 color: AppColors.textSecondary,
                 height: 1.6,
               ),
             ),
             const SizedBox(height: 16),
-            _buildInfoRow(Icons.business_center, 'Pvt. Ltd. Company'),
-            const SizedBox(height: 8),
-            _buildInfoRow(Icons.people, '50-100 Employees'),
-            const SizedBox(height: 8),
-            _buildInfoRow(Icons.currency_rupee, '₹10-25 Cr Annual Turnover'),
-            const SizedBox(height: 8),
-            _buildInfoRow(Icons.calendar_today, 'Established in 2012'),
+            if (business.industry != null)
+              _buildInfoRow(Icons.business_center, business.industry!),
+            if (business.taxId != null)
+              _buildInfoRow(Icons.description, 'GST: ${business.taxId}'),
           ],
         ),
       ),
@@ -309,15 +394,22 @@ class ViewProfileScreen extends StatelessWidget {
   }
 
   Widget _buildInfoRow(IconData icon, String text) {
-    return Row(
-      children: [
-        Icon(icon, size: 18, color: AppColors.primary),
-        const SizedBox(width: 8),
-        Text(
-          text,
-          style: AppTextStyles.bodyMedium.copyWith(fontWeight: FontWeight.w600),
-        ),
-      ],
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 8),
+      child: Row(
+        children: [
+          Icon(icon, size: 18, color: AppColors.primary),
+          const SizedBox(width: 8),
+          Expanded(
+            child: Text(
+              text,
+              style: AppTextStyles.bodyMedium.copyWith(
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+          ),
+        ],
+      ),
     );
   }
 
@@ -342,62 +434,22 @@ class ViewProfileScreen extends StatelessWidget {
             ),
             const SizedBox(height: 12),
             Text(
-              '127 Active Products',
+              'Active Products in Catalog',
               style: AppTextStyles.bodyMedium.copyWith(
                 color: AppColors.textSecondary,
                 fontWeight: FontWeight.w600,
               ),
             ),
-            const SizedBox(height: 16),
-            Row(
-              children: [
-                _buildProductCategory('Industrial\nMachinery', 45),
-                const SizedBox(width: 12),
-                _buildProductCategory('Power\nTools', 32),
-                const SizedBox(width: 12),
-                _buildProductCategory('Safety\nGear', 50),
-              ],
-            ),
           ],
         ),
       ),
     );
   }
 
-  Widget _buildProductCategory(String name, int count) {
-    return Expanded(
-      child: Container(
-        padding: const EdgeInsets.all(12),
-        decoration: BoxDecoration(
-          color: AppColors.primary.withValues(alpha: 0.05),
-          borderRadius: BorderRadius.circular(12),
-          border: Border.all(color: AppColors.primary.withValues(alpha: 0.1)),
-        ),
-        child: Column(
-          children: [
-            Text(
-              '$count',
-              style: AppTextStyles.h3.copyWith(
-                color: AppColors.primary,
-                fontWeight: FontWeight.w900,
-              ),
-            ),
-            const SizedBox(height: 4),
-            Text(
-              name,
-              style: AppTextStyles.bodySmall.copyWith(
-                fontWeight: FontWeight.w600,
-              ),
-              textAlign: TextAlign.center,
-              maxLines: 2,
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-
-  Widget _buildCertificationsSection() {
+  Widget _buildCertificationsSection(BusinessEntity business) {
+    if (business.certifications == null || business.certifications!.isEmpty) {
+      return const SizedBox.shrink();
+    }
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 24),
       child: Container(
@@ -412,14 +464,15 @@ class ViewProfileScreen extends StatelessWidget {
           children: [
             const SectionHeader(title: 'Certifications'),
             const SizedBox(height: 12),
-            _buildCertificationItem('ISO 9001:2015', 'Quality Management'),
-            const SizedBox(height: 12),
-            _buildCertificationItem(
-              'ISO 14001:2015',
-              'Environmental Management',
+            ...business.certifications!.map(
+              (c) => Padding(
+                padding: const EdgeInsets.only(bottom: 12),
+                child: _buildCertificationItem(
+                  c.name,
+                  c.issuingAuthority ?? '',
+                ),
+              ),
             ),
-            const SizedBox(height: 12),
-            _buildCertificationItem('CE Certified', 'European Standards'),
           ],
         ),
       ),
@@ -473,7 +526,7 @@ class ViewProfileScreen extends StatelessWidget {
     );
   }
 
-  Widget _buildContactSection() {
+  Widget _buildContactSection(BusinessEntity business) {
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 24),
       child: Container(
@@ -488,13 +541,14 @@ class ViewProfileScreen extends StatelessWidget {
           children: [
             const SectionHeader(title: 'Contact Information'),
             const SizedBox(height: 12),
-            _buildContactItem(Icons.phone, '+91 98765 43210'),
-            const SizedBox(height: 8),
-            _buildContactItem(Icons.email, 'contact@abcindustrial.com'),
-            const SizedBox(height: 8),
-            _buildContactItem(Icons.language, 'www.abcindustrial.com'),
-            const SizedBox(height: 8),
-            _buildContactItem(Icons.location_on, 'Mumbai, Maharashtra, India'),
+            if (business.phone != null)
+              _buildContactItem(Icons.phone, business.phone!),
+            if (business.email != null)
+              _buildContactItem(Icons.email, business.email!),
+            if (business.website != null)
+              _buildContactItem(Icons.language, business.website!),
+            if (business.companyAddress != null)
+              _buildContactItem(Icons.location_on, business.companyAddress!),
           ],
         ),
       ),
@@ -502,23 +556,27 @@ class ViewProfileScreen extends StatelessWidget {
   }
 
   Widget _buildContactItem(IconData icon, String text) {
-    return Row(
-      children: [
-        Icon(icon, size: 20, color: AppColors.primary),
-        const SizedBox(width: 12),
-        Expanded(
-          child: Text(
-            text,
-            style: AppTextStyles.bodyMedium.copyWith(
-              fontWeight: FontWeight.w600,
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 8),
+      child: Row(
+        children: [
+          Icon(icon, size: 20, color: AppColors.primary),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Text(
+              text,
+              style: AppTextStyles.bodyMedium.copyWith(
+                fontWeight: FontWeight.w600,
+              ),
             ),
           ),
-        ),
-      ],
+        ],
+      ),
     );
   }
 
-  Widget _buildWorkingHoursSection() {
+  Widget _buildWorkingHoursSection(BusinessEntity business) {
+    if (business.workingHours == null) return const SizedBox.shrink();
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 24),
       child: Container(
@@ -533,11 +591,9 @@ class ViewProfileScreen extends StatelessWidget {
           children: [
             const SectionHeader(title: 'Working Hours'),
             const SizedBox(height: 12),
-            _buildWorkingHourItem('Monday - Friday', '9:00 AM - 6:00 PM'),
-            const SizedBox(height: 8),
-            _buildWorkingHourItem('Saturday', '9:00 AM - 2:00 PM'),
-            const SizedBox(height: 8),
-            _buildWorkingHourItem('Sunday', 'Closed'),
+            ...business.workingHours!.entries.map(
+              (e) => _buildWorkingHourItem(e.key, e.value.toString()),
+            ),
           ],
         ),
       ),
@@ -545,21 +601,26 @@ class ViewProfileScreen extends StatelessWidget {
   }
 
   Widget _buildWorkingHourItem(String day, String hours) {
-    return Row(
-      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-      children: [
-        Text(
-          day,
-          style: AppTextStyles.bodyMedium.copyWith(fontWeight: FontWeight.w700),
-        ),
-        Text(
-          hours,
-          style: AppTextStyles.bodyMedium.copyWith(
-            color: AppColors.textSecondary,
-            fontWeight: FontWeight.w600,
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 8),
+      child: Row(
+        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+        children: [
+          Text(
+            day[0].toUpperCase() + day.substring(1),
+            style: AppTextStyles.bodyMedium.copyWith(
+              fontWeight: FontWeight.w700,
+            ),
           ),
-        ),
-      ],
+          Text(
+            hours,
+            style: AppTextStyles.bodyMedium.copyWith(
+              color: AppColors.textSecondary,
+              fontWeight: FontWeight.w600,
+            ),
+          ),
+        ],
+      ),
     );
   }
 }

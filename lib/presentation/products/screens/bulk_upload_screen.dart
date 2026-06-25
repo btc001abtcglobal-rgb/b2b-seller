@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:file_picker/file_picker.dart';
 import '../../../config/app_colors.dart';
 import '../../../config/app_text_styles.dart';
 
@@ -386,22 +387,29 @@ class _BulkUploadScreenState extends State<BulkUploadScreen> {
   }
 
   Future<void> _pickFile() async {
-    // TODO: Add file_picker package to pubspec.yaml to enable file selection
-    // For now, using a placeholder
-    setState(() {
-      _selectedFileName = 'sample_products.csv';
-      _uploadComplete = false;
-      _errors = [];
-    });
+    try {
+      final result = await FilePicker.platform.pickFiles(
+        type: FileType.custom,
+        allowedExtensions: ['csv', 'xls', 'xlsx'],
+      );
 
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(
-        content: Text(
-          'File picker not configured. Add file_picker package to enable.',
-        ),
-        backgroundColor: AppColors.warning,
-      ),
-    );
+      if (result != null) {
+        setState(() {
+          _selectedFileName = result.files.single.name;
+          _uploadComplete = false;
+          _errors = [];
+        });
+      }
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text('Error picking file: $e'),
+            backgroundColor: AppColors.error,
+          ),
+        );
+      }
+    }
   }
 
   Future<void> _uploadFile() async {

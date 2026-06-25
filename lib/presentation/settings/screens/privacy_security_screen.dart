@@ -151,7 +151,7 @@ class _PrivacySecurityScreenState extends State<PrivacySecurityScreen> {
       trailing: Switch(
         value: value,
         onChanged: onChanged,
-        activeColor: AppColors.primary,
+        activeThumbColor: AppColors.primary,
       ),
     );
   }

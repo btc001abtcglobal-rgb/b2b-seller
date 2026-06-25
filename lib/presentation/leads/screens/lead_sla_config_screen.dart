@@ -165,7 +165,7 @@ class _LeadSLAConfigScreenState extends State<LeadSLAConfigScreen> {
                           value: _excludeWeekends,
                           onChanged: (value) =>
                               setState(() => _excludeWeekends = value),
-                          activeColor: AppColors.primary,
+                          activeThumbColor: AppColors.primary,
                         ),
                         const Divider(),
                         SwitchListTile(
@@ -179,7 +179,7 @@ class _LeadSLAConfigScreenState extends State<LeadSLAConfigScreen> {
                           value: _excludeHolidays,
                           onChanged: (value) =>
                               setState(() => _excludeHolidays = value),
-                          activeColor: AppColors.primary,
+                          activeThumbColor: AppColors.primary,
                         ),
                       ],
                     ),

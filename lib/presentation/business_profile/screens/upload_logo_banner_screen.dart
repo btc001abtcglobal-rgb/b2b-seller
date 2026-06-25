@@ -1,8 +1,10 @@
 import 'dart:io';
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
 import '../../../config/app_colors.dart';
 import '../../../config/app_text_styles.dart';
 import '../../common/widgets/image_picker_widget.dart';
+import '../providers/business_provider.dart';
 
 class UploadLogoBannerScreen extends StatefulWidget {
   const UploadLogoBannerScreen({super.key});
@@ -32,59 +34,66 @@ class _UploadLogoBannerScreenState extends State<UploadLogoBannerScreen> {
         ),
         centerTitle: true,
       ),
-      body: SingleChildScrollView(
-        padding: const EdgeInsets.all(24),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              'Upload Images',
-              style: AppTextStyles.h1.copyWith(
-                fontSize: 28,
-                fontWeight: FontWeight.w900,
-              ),
+      body: Consumer<BusinessViewModel>(
+        builder: (context, viewModel, child) {
+          return SingleChildScrollView(
+            padding: const EdgeInsets.all(24),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                if (viewModel.isLoading) const LinearProgressIndicator(),
+                Text(
+                  'Upload Images',
+                  style: AppTextStyles.h1.copyWith(
+                    fontSize: 28,
+                    fontWeight: FontWeight.w900,
+                  ),
+                ),
+                const SizedBox(height: 8),
+                Text(
+                  'Make your profile stand out with professional images.',
+                  style: AppTextStyles.bodyMedium.copyWith(
+                    color: AppColors.textTertiary,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+                const SizedBox(height: 32),
+                ImagePickerWidget(
+                  label: 'Business Logo',
+                  height: 200,
+                  isRequired: true,
+                  onImageSelected: (file) => setState(() => _logoFile = file),
+                ),
+                const SizedBox(height: 12),
+                _buildGuideline('Square format (1:1 ratio)', Icons.crop_square),
+                _buildGuideline(
+                  'Recommended: 512x512 pixels',
+                  Icons.photo_size_select_large,
+                ),
+                _buildGuideline('Max size: 2MB', Icons.file_present),
+                const SizedBox(height: 32),
+                ImagePickerWidget(
+                  label: 'Banner Image',
+                  height: 180,
+                  aspectRatio: 16 / 9,
+                  onImageSelected: (file) => setState(() => _bannerFile = file),
+                ),
+                const SizedBox(height: 12),
+                _buildGuideline('Wide format (16:9 ratio)', Icons.crop_16_9),
+                _buildGuideline(
+                  'Recommended: 1920x1080 pixels',
+                  Icons.photo_size_select_large,
+                ),
+                _buildGuideline('Max size: 5MB', Icons.file_present),
+                const SizedBox(height: 40),
+              ],
             ),
-            const SizedBox(height: 8),
-            Text(
-              'Make your profile stand out with professional images.',
-              style: AppTextStyles.bodyMedium.copyWith(
-                color: AppColors.textTertiary,
-                fontWeight: FontWeight.w600,
-              ),
-            ),
-            const SizedBox(height: 32),
-            ImagePickerWidget(
-              label: 'Business Logo',
-              height: 200,
-              isRequired: true,
-              onImageSelected: (file) => setState(() => _logoFile = file),
-            ),
-            const SizedBox(height: 12),
-            _buildGuideline('Square format (1:1 ratio)', Icons.crop_square),
-            _buildGuideline(
-              'Recommended: 512x512 pixels',
-              Icons.photo_size_select_large,
-            ),
-            _buildGuideline('Max size: 2MB', Icons.file_present),
-            const SizedBox(height: 32),
-            ImagePickerWidget(
-              label: 'Banner Image',
-              height: 180,
-              aspectRatio: 16 / 9,
-              onImageSelected: (file) => setState(() => _bannerFile = file),
-            ),
-            const SizedBox(height: 12),
-            _buildGuideline('Wide format (16:9 ratio)', Icons.crop_16_9),
-            _buildGuideline(
-              'Recommended: 1920x1080 pixels',
-              Icons.photo_size_select_large,
-            ),
-            _buildGuideline('Max size: 5MB', Icons.file_present),
-            const SizedBox(height: 40),
-          ],
-        ),
+          );
+        },
       ),
-      bottomNavigationBar: _buildBottomBar(),
+      bottomNavigationBar: Consumer<BusinessViewModel>(
+        builder: (context, viewModel, child) => _buildBottomBar(viewModel),
+      ),
     );
   }
 
@@ -107,7 +116,7 @@ class _UploadLogoBannerScreenState extends State<UploadLogoBannerScreen> {
     );
   }
 
-  Widget _buildBottomBar() {
+  Widget _buildBottomBar(BusinessViewModel viewModel) {
     return Container(
       padding: const EdgeInsets.all(24),
       decoration: BoxDecoration(
@@ -123,7 +132,10 @@ class _UploadLogoBannerScreenState extends State<UploadLogoBannerScreen> {
       child: SizedBox(
         width: double.infinity,
         child: ElevatedButton(
-          onPressed: _logoFile != null ? _uploadImages : null,
+          onPressed:
+              viewModel.isLoading || (_logoFile == null && _bannerFile == null)
+              ? null
+              : () => _uploadImages(viewModel),
           style: ElevatedButton.styleFrom(
             backgroundColor: AppColors.primary,
             foregroundColor: Colors.white,
@@ -135,23 +147,43 @@ class _UploadLogoBannerScreenState extends State<UploadLogoBannerScreen> {
             shadowColor: AppColors.primary.withValues(alpha: 0.3),
             disabledBackgroundColor: AppColors.textTertiary,
           ),
-          child: const Text(
-            'Upload Images',
-            style: TextStyle(fontWeight: FontWeight.w900, fontSize: 16),
+          child: Text(
+            viewModel.isLoading ? 'Uploading...' : 'Upload Images',
+            style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 16),
           ),
         ),
       ),
     );
   }
 
-  void _uploadImages() {
-    // Upload logic here
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(
-        content: Text('Images uploaded successfully!'),
-        backgroundColor: AppColors.success,
-      ),
-    );
-    Navigator.pop(context);
+  Future<void> _uploadImages(BusinessViewModel viewModel) async {
+    bool logoSuccess = true;
+    bool bannerSuccess = true;
+
+    if (_logoFile != null) {
+      final url = await viewModel.uploadLogo(_logoFile!.path);
+      logoSuccess = url != null;
+    }
+    if (_bannerFile != null) {
+      final url = await viewModel.uploadBanner(_bannerFile!.path);
+      bannerSuccess = url != null;
+    }
+
+    if (logoSuccess && bannerSuccess && mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Images uploaded successfully!'),
+          backgroundColor: AppColors.success,
+        ),
+      );
+      Navigator.pop(context);
+    } else if (mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('Upload failed: ${viewModel.error}'),
+          backgroundColor: Colors.red,
+        ),
+      );
+    }
   }
 }

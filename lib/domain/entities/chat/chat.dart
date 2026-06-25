@@ -4,6 +4,8 @@ class Conversation {
   final String? lastMessage;
   final DateTime? lastMessageTime;
   final int unreadCount;
+  final bool? isEnquiry;
+  final String? otherParticipantName;
 
   Conversation({
     required this.id,
@@ -11,6 +13,8 @@ class Conversation {
     this.lastMessage,
     this.lastMessageTime,
     this.unreadCount = 0,
+    this.isEnquiry,
+    this.otherParticipantName,
   });
 }
 

@@ -41,6 +41,11 @@ class MainDrawer extends StatelessWidget {
                   onTap: () => _navigate(context, RouteNames.orderList),
                 ),
                 _DrawerItem(
+                  icon: Icons.request_page_rounded,
+                  title: 'RFQ Requests',
+                  onTap: () => _navigate(context, RouteNames.rfqList),
+                ),
+                _DrawerItem(
                   icon: Icons.chat_bubble_rounded,
                   title: 'Chat',
                   onTap: () => _navigate(context, RouteNames.chatInbox),
@@ -154,7 +159,7 @@ class MainDrawer extends StatelessWidget {
                     vertical: 2,
                   ),
                   decoration: BoxDecoration(
-                    color: Colors.white.withOpacity(0.2),
+                    color: Colors.white.withValues(alpha: 0.2),
                     borderRadius: BorderRadius.circular(4),
                   ),
                   child: Text(

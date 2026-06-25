@@ -3,56 +3,88 @@ import '../../../config/app_colors.dart';
 import '../../../config/app_text_styles.dart';
 import '../../../routes/route_names.dart';
 
-class LeadDetailScreen extends StatelessWidget {
-  final Map<String, dynamic> lead;
+import '../../../domain/entities/lead/lead.dart';
+
+import 'package:provider/provider.dart';
+import '../providers/lead_provider.dart';
+
+class LeadDetailScreen extends StatefulWidget {
+  final Lead lead;
 
   const LeadDetailScreen({super.key, required this.lead});
 
   @override
+  State<LeadDetailScreen> createState() => _LeadDetailScreenState();
+}
+
+class _LeadDetailScreenState extends State<LeadDetailScreen> {
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      context.read<LeadViewModel>().fetchLeadById(widget.lead.id);
+    });
+  }
+
+  @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      backgroundColor: Colors.white,
-      appBar: AppBar(
-        backgroundColor: Colors.white,
-        elevation: 0,
-        leading: IconButton(
-          icon: const Icon(
-            Icons.arrow_back_ios_new_rounded,
-            color: AppColors.textPrimary,
-            size: 20,
+    return Consumer<LeadViewModel>(
+      builder: (context, leadVm, child) {
+        // Use the fetched full lead details if available and ID matches, otherwise use the passed lead object (from list)
+        // Ideally, the list object is a placeholder until full details load.
+        final lead =
+            (leadVm.currentLead != null &&
+                leadVm.currentLead!.id == widget.lead.id)
+            ? leadVm.currentLead!
+            : widget.lead;
+
+        return Scaffold(
+          backgroundColor: Colors.white,
+          appBar: AppBar(
+            backgroundColor: Colors.white,
+            elevation: 0,
+            leading: IconButton(
+              icon: const Icon(
+                Icons.arrow_back_ios_new_rounded,
+                color: AppColors.textPrimary,
+                size: 20,
+              ),
+              onPressed: () => Navigator.pop(context),
+            ),
+            title: Text(
+              'Enquiry Details',
+              style: AppTextStyles.h2.copyWith(fontWeight: FontWeight.w900),
+            ),
+            centerTitle: true,
           ),
-          onPressed: () => Navigator.pop(context),
-        ),
-        title: Text(
-          'Enquiry Details',
-          style: AppTextStyles.h2.copyWith(fontWeight: FontWeight.w900),
-        ),
-        centerTitle: true,
-      ),
-      body: SingleChildScrollView(
-        padding: const EdgeInsets.all(24),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            _buildBuyerHeader(context),
-            const SizedBox(height: 32),
-            _buildRequirementSummary(),
-            const SizedBox(height: 32),
-            _buildSectionTitle('Full Requirement'),
-            const SizedBox(height: 12),
-            _buildRequirementBox(),
-            const SizedBox(height: 32),
-            _buildSectionTitle('Lead Status Timeline'),
-            const SizedBox(height: 16),
-            _buildTimeline(),
-          ],
-        ),
-      ),
-      bottomNavigationBar: _buildActionCenter(context),
+          body: leadVm.isLoading
+              ? const Center(child: CircularProgressIndicator())
+              : SingleChildScrollView(
+                  padding: const EdgeInsets.all(24),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      _buildBuyerHeader(context, lead),
+                      const SizedBox(height: 32),
+                      _buildRequirementSummary(lead),
+                      const SizedBox(height: 32),
+                      _buildSectionTitle('Full Requirement'),
+                      const SizedBox(height: 12),
+                      _buildRequirementBox(lead),
+                      const SizedBox(height: 32),
+                      _buildSectionTitle('Lead Status Timeline'),
+                      const SizedBox(height: 16),
+                      _buildTimeline(lead),
+                    ],
+                  ),
+                ),
+          bottomNavigationBar: _buildActionCenter(context),
+        );
+      },
     );
   }
 
-  Widget _buildBuyerHeader(BuildContext context) {
+  Widget _buildBuyerHeader(BuildContext context, Lead lead) {
     return Row(
       children: [
         Container(
@@ -64,7 +96,7 @@ class LeadDetailScreen extends StatelessWidget {
           ),
           child: Center(
             child: Text(
-              lead['buyer'][0],
+              lead.buyerName.isNotEmpty ? lead.buyerName[0] : '?',
               style: AppTextStyles.h1.copyWith(
                 color: AppColors.iconLeads,
                 fontSize: 24,
@@ -78,7 +110,7 @@ class LeadDetailScreen extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Text(
-                lead['buyer'],
+                lead.buyerName,
                 style: AppTextStyles.h2.copyWith(fontWeight: FontWeight.w900),
               ),
               const SizedBox(height: 4),
@@ -91,7 +123,7 @@ class LeadDetailScreen extends StatelessWidget {
                   ),
                   const SizedBox(width: 4),
                   Text(
-                    'Mumbai, Maharashtra',
+                    lead.buyerCompany ?? 'Unknown Company',
                     style: AppTextStyles.bodySmall.copyWith(
                       color: AppColors.textTertiary,
                       fontWeight: FontWeight.w700,
@@ -114,7 +146,7 @@ class LeadDetailScreen extends StatelessWidget {
     );
   }
 
-  Widget _buildRequirementSummary() {
+  Widget _buildRequirementSummary(Lead lead) {
     return Container(
       padding: const EdgeInsets.all(20),
       decoration: BoxDecoration(
@@ -125,9 +157,19 @@ class LeadDetailScreen extends StatelessWidget {
       child: Row(
         mainAxisAlignment: MainAxisAlignment.spaceBetween,
         children: [
-          _buildStat('Quantity', lead['qty']),
-          _buildStat('Target Price', '₹4.2L'),
-          _buildStat('Urgency', 'High'),
+          _buildStat(
+            'Quantity',
+            lead.requirements?['quantity']?.toString() ??
+                lead.requirements?['qty']?.toString() ??
+                'N/A',
+          ),
+          _buildStat(
+            'Target Price',
+            lead.requirements?['target_price']?.toString() ??
+                lead.requirements?['budget']?.toString() ??
+                'N/A',
+          ),
+          _buildStat('Urgency', lead.priority ?? 'Normal'),
         ],
       ),
     );
@@ -166,7 +208,7 @@ class LeadDetailScreen extends StatelessWidget {
     );
   }
 
-  Widget _buildRequirementBox() {
+  Widget _buildRequirementBox(Lead lead) {
     return Container(
       width: double.infinity,
       padding: const EdgeInsets.all(20),
@@ -179,7 +221,7 @@ class LeadDetailScreen extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(
-            'Product: ${lead['product']}',
+            'Product: ${lead.requirements?['product_category'] ?? lead.requirement}',
             style: AppTextStyles.bodyMedium.copyWith(
               fontWeight: FontWeight.w900,
               color: AppColors.textPrimary,
@@ -187,7 +229,9 @@ class LeadDetailScreen extends StatelessWidget {
           ),
           const SizedBox(height: 12),
           Text(
-            'Looking for ${lead['qty']} of ${lead['product']}. We need delivery within 15 days. Please share your best bulk price and shipping costs to Mumbai Port.',
+            lead.requirements?['additional_notes'] ??
+                lead.requirements?['message'] ??
+                'No additional details provided.',
             style: AppTextStyles.bodySmall.copyWith(
               color: AppColors.textSecondary,
               height: 1.6,
@@ -199,12 +243,18 @@ class LeadDetailScreen extends StatelessWidget {
     );
   }
 
-  Widget _buildTimeline() {
+  Widget _buildTimeline(Lead lead) {
     return Column(
       children: [
-        _buildTimelineItem('Requirement Posted', '10:00 AM, Today', true),
-        _buildTimelineItem('Lead Verified', '11:30 AM, Today', true),
-        _buildTimelineItem('Awaiting Seller Response', 'Pending', false),
+        _buildTimelineItem(
+          'Requirement Posted',
+          lead.createdAt != null
+              ? '${lead.createdAt!.hour}:${lead.createdAt!.minute.toString().padLeft(2, '0')}'
+              : 'Recently',
+          true,
+        ),
+        // Placeholder timeline items. Real implementation would fetch history.
+        _buildTimelineItem('Current Status', lead.status ?? 'New', true),
       ],
     );
   }

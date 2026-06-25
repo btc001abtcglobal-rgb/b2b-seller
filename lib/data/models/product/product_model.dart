@@ -8,6 +8,14 @@ class ProductModel {
   final Map<String, dynamic>? specifications;
   final String? category;
   final List<String>? images;
+  final String? status;
+  final String? description;
+  final List<String>? features;
+  final String? brand;
+  final String? manufacturer;
+  final String? warrantyInfo;
+  final String? shippingInfo;
+  final List<String>? tags;
 
   ProductModel({
     this.id,
@@ -19,6 +27,14 @@ class ProductModel {
     this.specifications,
     this.category,
     this.images,
+    this.status,
+    this.description,
+    this.features,
+    this.brand,
+    this.manufacturer,
+    this.warrantyInfo,
+    this.shippingInfo,
+    this.tags,
   });
 
   factory ProductModel.fromJson(Map<String, dynamic> json) {
@@ -32,6 +48,17 @@ class ProductModel {
       specifications: json['specifications'],
       category: json['category'],
       images: json['images'] != null ? List<String>.from(json['images']) : null,
+      status:
+          json['status'] ?? (json['is_active'] == true ? 'active' : 'inactive'),
+      description: json['description'],
+      features: json['features'] != null
+          ? List<String>.from(json['features'])
+          : null,
+      brand: json['brand'],
+      manufacturer: json['manufacturer'],
+      warrantyInfo: json['warranty_info'],
+      shippingInfo: json['shipping_info'],
+      tags: json['tags'] != null ? List<String>.from(json['tags']) : null,
     );
   }
 
@@ -46,6 +73,14 @@ class ProductModel {
       if (specifications != null) 'specifications': specifications,
       if (category != null) 'category': category,
       if (images != null) 'images': images,
+      if (status != null) 'status': status,
+      if (description != null) 'description': description,
+      if (features != null) 'features': features,
+      if (brand != null) 'brand': brand,
+      if (manufacturer != null) 'manufacturer': manufacturer,
+      if (warrantyInfo != null) 'warranty_info': warrantyInfo,
+      if (shippingInfo != null) 'shipping_info': shippingInfo,
+      if (tags != null) 'tags': tags,
     };
   }
 }

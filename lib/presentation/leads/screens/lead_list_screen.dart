@@ -1,7 +1,10 @@
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
 import '../../../config/app_colors.dart';
 import '../../../config/app_text_styles.dart';
 import '../../../routes/route_names.dart';
+import '../providers/lead_provider.dart';
+import '../../../domain/entities/lead/lead.dart';
 
 class LeadListScreen extends StatefulWidget {
   const LeadListScreen({super.key});
@@ -14,51 +17,26 @@ class _LeadListScreenState extends State<LeadListScreen>
     with SingleTickerProviderStateMixin {
   late TabController _tabController;
 
-  final List<Map<String, dynamic>> mockLeads = [
-    {
-      'buyer': 'Rahul Khanna',
-      'product': 'Precision Lathe Model-X',
-      'qty': '5 Units',
-      'time': '2 mins ago',
-      'status': 'New',
-      'isHot': true,
-    },
-    {
-      'buyer': 'Amit Malhotra',
-      'product': 'Industrial PVC Pipes',
-      'qty': '1000 Meters',
-      'time': '45 mins ago',
-      'status': 'Active',
-      'isHot': false,
-    },
-    {
-      'buyer': 'Sneha Enterprises',
-      'product': 'Copper Wire Spools',
-      'qty': '50 Units',
-      'time': '3 hrs ago',
-      'status': 'New',
-      'isHot': true,
-    },
-    {
-      'buyer': 'Vikram Singh',
-      'product': 'Steel Bearings Grade-A',
-      'qty': '500 Pcs',
-      'time': 'Yesterday',
-      'status': 'Closed',
-      'isHot': false,
-    },
-  ];
-
   @override
   void initState() {
     super.initState();
     _tabController = TabController(length: 3, vsync: this);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      context.read<LeadViewModel>().fetchLeads();
+    });
   }
 
   @override
   void dispose() {
     _tabController.dispose();
     super.dispose();
+  }
+
+  String _formatTime(DateTime time) {
+    final diff = DateTime.now().difference(time);
+    if (diff.inMinutes < 60) return '${diff.inMinutes}m ago';
+    if (diff.inHours < 24) return '${diff.inHours}h ago';
+    return '${diff.inDays}d ago';
   }
 
   @override
@@ -89,21 +67,35 @@ class _LeadListScreenState extends State<LeadListScreen>
           ],
         ),
       ),
-      body: TabBarView(
-        controller: _tabController,
-        children: [
-          _buildLeadList('New'),
-          _buildLeadList('Active'),
-          _buildLeadList('Closed'),
-        ],
+      body: Consumer<LeadViewModel>(
+        builder: (context, leadVm, child) {
+          if (leadVm.isLoading) {
+            return const Center(child: CircularProgressIndicator());
+          }
+          return TabBarView(
+            controller: _tabController,
+            children: [
+              _buildLeadList('New', leadVm),
+              _buildLeadList('Active', leadVm),
+              _buildLeadList('Closed', leadVm),
+            ],
+          );
+        },
       ),
     );
   }
 
-  Widget _buildLeadList(String status) {
-    final filteredLeads = mockLeads
-        .where((l) => l['status'] == status)
-        .toList();
+  Widget _buildLeadList(String status, LeadViewModel leadVm) {
+    final filteredLeads = leadVm.leads.where((l) {
+      if (status == 'New') return l.status == 'New' || l.status == 'new';
+      if (status == 'Active') {
+        return l.status == 'Active' || l.status == 'active';
+      }
+      if (status == 'Closed') {
+        return l.status == 'Closed' || l.status == 'closed';
+      }
+      return false;
+    }).toList();
 
     if (filteredLeads.isEmpty) {
       return Center(
@@ -138,7 +130,7 @@ class _LeadListScreenState extends State<LeadListScreen>
     );
   }
 
-  Widget _buildLeadCard(Map<String, dynamic> lead) {
+  Widget _buildLeadCard(Lead lead) {
     return Container(
       margin: const EdgeInsets.only(bottom: 16),
       decoration: BoxDecoration(
@@ -173,7 +165,7 @@ class _LeadListScreenState extends State<LeadListScreen>
                       CircleAvatar(
                         backgroundColor: AppColors.iconBgLeads,
                         child: Text(
-                          lead['buyer'][0],
+                          lead.buyerName[0],
                           style: const TextStyle(
                             color: AppColors.iconLeads,
                             fontWeight: FontWeight.bold,
@@ -185,13 +177,15 @@ class _LeadListScreenState extends State<LeadListScreen>
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Text(
-                            lead['buyer'],
+                            lead.buyerName,
                             style: AppTextStyles.bodyMedium.copyWith(
                               fontWeight: FontWeight.w900,
                             ),
                           ),
                           Text(
-                            lead['time'],
+                            lead.createdAt != null
+                                ? _formatTime(lead.createdAt!)
+                                : 'recently',
                             style: AppTextStyles.bodySmall.copyWith(
                               color: AppColors.textTertiary,
                               fontSize: 10,
@@ -201,7 +195,7 @@ class _LeadListScreenState extends State<LeadListScreen>
                       ),
                     ],
                   ),
-                  if (lead['isHot'])
+                  if (lead.priority == 'High' || lead.priority == 'high')
                     Container(
                       padding: const EdgeInsets.symmetric(
                         horizontal: 8,
@@ -237,7 +231,7 @@ class _LeadListScreenState extends State<LeadListScreen>
                 child: Divider(height: 1, color: Color(0xFFF1F5F9)),
               ),
               Text(
-                'Interest in ${lead['product']}',
+                'Requirement',
                 style: AppTextStyles.bodySmall.copyWith(
                   color: AppColors.textTertiary,
                   fontWeight: FontWeight.w700,
@@ -245,7 +239,7 @@ class _LeadListScreenState extends State<LeadListScreen>
               ),
               const SizedBox(height: 4),
               Text(
-                'Requirement: ${lead['qty']}',
+                lead.requirement,
                 style: AppTextStyles.bodyMedium.copyWith(
                   fontWeight: FontWeight.w900,
                   color: AppColors.textPrimary,
@@ -257,7 +251,6 @@ class _LeadListScreenState extends State<LeadListScreen>
                   Expanded(
                     child: ElevatedButton(
                       onPressed: () {
-                        // Navigate to detail which has connect options
                         Navigator.pushNamed(
                           context,
                           RouteNames.leadDetail,

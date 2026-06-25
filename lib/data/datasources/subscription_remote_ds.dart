@@ -21,7 +21,17 @@ class SubscriptionRemoteDataSourceImpl implements SubscriptionRemoteDataSource {
     try {
       final response = await dioClient.get(ApiConfig.subscriptionPlans);
       if (response.statusCode == 200) {
-        final List data = response.data;
+        final dynamic responseData = response.data;
+        final List data;
+        if (responseData is List) {
+          data = responseData;
+        } else if (responseData is Map && responseData['items'] != null) {
+          data = responseData['items'];
+        } else if (responseData is Map && responseData['data'] != null) {
+          data = responseData['data'];
+        } else {
+          data = [];
+        }
         return data
             .map((json) => SubscriptionPlanModel.fromJson(json))
             .toList();
@@ -73,7 +83,17 @@ class SubscriptionRemoteDataSourceImpl implements SubscriptionRemoteDataSource {
     try {
       final response = await dioClient.get(ApiConfig.invoices);
       if (response.statusCode == 200) {
-        final List data = response.data;
+        final dynamic responseData = response.data;
+        final List data;
+        if (responseData is List) {
+          data = responseData;
+        } else if (responseData is Map && responseData['items'] != null) {
+          data = responseData['items'];
+        } else if (responseData is Map && responseData['data'] != null) {
+          data = responseData['data'];
+        } else {
+          data = [];
+        }
         return data.map((json) => InvoiceModel.fromJson(json)).toList();
       } else {
         throw ServerException(message: 'Failed to fetch invoices');

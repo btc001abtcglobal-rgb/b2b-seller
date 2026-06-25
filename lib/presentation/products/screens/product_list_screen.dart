@@ -1,7 +1,12 @@
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
+import 'package:cached_network_image/cached_network_image.dart';
 import '../../../config/app_colors.dart';
 import '../../../config/app_text_styles.dart';
 import '../../../routes/route_names.dart';
+import '../../../domain/entities/product/product.dart';
+import '../providers/product_provider.dart';
+import '../providers/product_form_provider.dart';
 
 class ProductListScreen extends StatefulWidget {
   const ProductListScreen({super.key});
@@ -10,336 +15,516 @@ class ProductListScreen extends StatefulWidget {
   State<ProductListScreen> createState() => _ProductListScreenState();
 }
 
-class _ProductListScreenState extends State<ProductListScreen>
-    with SingleTickerProviderStateMixin {
-  late TabController _tabController;
-
-  final List<Map<String, dynamic>> _mockProducts = [
-    {
-      'name': 'Sri Machinery Lathe Model-X',
-      'category': 'Industrial Machinery',
-      'price': '₹45,000',
-      'status': 'Active',
-      'image': Icons.settings_suggest_rounded,
-      'stock': '12 Units',
-    },
-    {
-      'name': 'CNC Precision Grinder',
-      'category': 'Machine Tools',
-      'price': '₹1,20,000',
-      'status': 'Draft',
-      'image': Icons.precision_manufacturing_rounded,
-      'stock': '0 Units',
-    },
-    {
-      'name': 'Heavy Duty Industrial Drill',
-      'category': 'Power Tools',
-      'price': '₹15,000',
-      'status': 'Out of Stock',
-      'image': Icons.build_circle_rounded,
-      'stock': '0 Units',
-    },
-  ];
+class _ProductListScreenState extends State<ProductListScreen> {
+  final TextEditingController _searchController = TextEditingController();
+  String _searchQuery = '';
+  String _selectedFilter = 'all';
 
   @override
   void initState() {
     super.initState();
-    _tabController = TabController(length: 3, vsync: this);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      context.read<ProductViewModel>().fetchProducts();
+    });
   }
 
   @override
   void dispose() {
-    _tabController.dispose();
+    _searchController.dispose();
     super.dispose();
+  }
+
+  List<Product> _getFilteredProducts(List<Product> products) {
+    var filtered = products;
+
+    // Apply search filter
+    if (_searchQuery.isNotEmpty) {
+      filtered = filtered.where((product) {
+        return product.name.toLowerCase().contains(
+              _searchQuery.toLowerCase(),
+            ) ||
+            (product.category?.toLowerCase().contains(
+                  _searchQuery.toLowerCase(),
+                ) ??
+                false) ||
+            (product.sku?.toLowerCase().contains(_searchQuery.toLowerCase()) ??
+                false);
+      }).toList();
+    }
+
+    // Apply status filter
+    if (_selectedFilter != 'all') {
+      filtered = filtered.where((product) {
+        return product.status?.toLowerCase() == _selectedFilter.toLowerCase();
+      }).toList();
+    }
+
+    return filtered;
   }
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: Colors.white,
+      backgroundColor: const Color(0xFFF8FAFC),
       appBar: AppBar(
         backgroundColor: Colors.white,
         elevation: 0,
-        leading: IconButton(
-          icon: const Icon(
-            Icons.arrow_back_ios_new_rounded,
-            color: AppColors.textPrimary,
-            size: 20,
-          ),
-          onPressed: () => Navigator.pop(context),
-        ),
         title: Text(
-          'Your Inventory',
+          'My Products',
           style: AppTextStyles.h2.copyWith(fontWeight: FontWeight.w900),
         ),
         actions: [
           IconButton(
-            icon: const Icon(
-              Icons.search_rounded,
-              color: AppColors.textPrimary,
-            ),
-            onPressed: () =>
-                Navigator.pushNamed(context, RouteNames.globalSearch),
-          ),
-          IconButton(
-            icon: const Icon(
-              Icons.filter_list_rounded,
-              color: AppColors.textPrimary,
-            ),
+            icon: const Icon(Icons.add_circle_outline, size: 28),
+            color: AppColors.primary,
             onPressed: () {
-              ScaffoldMessenger.of(context).showSnackBar(
-                const SnackBar(content: Text('Filter feature coming soon')),
-              );
+              // Clear form data before starting new product
+              context.read<ProductFormProvider>().clearForm();
+              Navigator.pushNamed(context, RouteNames.addProductBasic);
             },
           ),
+          const SizedBox(width: 8),
         ],
-        bottom: TabBar(
-          controller: _tabController,
-          indicatorColor: AppColors.primary,
-          indicatorWeight: 4,
-          indicatorSize: TabBarIndicatorSize.label,
-          labelColor: AppColors.primary,
-          unselectedLabelColor: AppColors.textTertiary,
-          labelStyle: AppTextStyles.label.copyWith(
-            fontWeight: FontWeight.w900,
-            fontSize: 14,
-          ),
-          unselectedLabelStyle: AppTextStyles.label.copyWith(
-            fontWeight: FontWeight.w700,
-            fontSize: 14,
-          ),
-          tabs: const [
-            Tab(text: 'Active (12)'),
-            Tab(text: 'Drafts (2)'),
-            Tab(text: 'Out of Stock'),
-          ],
-        ),
       ),
-      body: TabBarView(
-        controller: _tabController,
-        children: [
-          _buildProductList('Active'),
-          _buildProductList('Draft'),
-          _buildProductList('Out of Stock'),
-        ],
+      body: Consumer<ProductViewModel>(
+        builder: (context, productVm, child) {
+          if (productVm.isLoading && productVm.products.isEmpty) {
+            return const Center(child: CircularProgressIndicator());
+          }
+
+          if (productVm.error != null && productVm.products.isEmpty) {
+            return _buildErrorState(productVm.error!);
+          }
+
+          final filteredProducts = _getFilteredProducts(productVm.products);
+
+          return RefreshIndicator(
+            onRefresh: () => productVm.fetchProducts(),
+            child: Column(
+              children: [
+                _buildSearchAndFilter(),
+                if (productVm.products.isEmpty)
+                  Expanded(child: _buildEmptyState())
+                else if (filteredProducts.isEmpty)
+                  Expanded(child: _buildNoResultsState())
+                else
+                  Expanded(
+                    child: ListView.builder(
+                      padding: const EdgeInsets.all(16),
+                      itemCount: filteredProducts.length,
+                      itemBuilder: (context, index) {
+                        return _buildProductCard(filteredProducts[index]);
+                      },
+                    ),
+                  ),
+              ],
+            ),
+          );
+        },
       ),
       floatingActionButton: FloatingActionButton.extended(
-        onPressed: () =>
-            Navigator.pushNamed(context, RouteNames.addProductBasic),
+        onPressed: () {
+          context.read<ProductFormProvider>().clearForm();
+          Navigator.pushNamed(context, RouteNames.addProductBasic);
+        },
         backgroundColor: AppColors.primary,
-        icon: const Icon(Icons.add_rounded, color: Colors.white),
+        icon: const Icon(Icons.add, color: Colors.white),
         label: const Text(
           'Add Product',
           style: TextStyle(color: Colors.white, fontWeight: FontWeight.w900),
         ),
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
       ),
     );
   }
 
-  Widget _buildProductList(String status) {
-    final filteredProducts = _mockProducts
-        .where((p) => p['status'] == status)
-        .toList();
-
-    if (filteredProducts.isEmpty) {
-      return Center(
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            Icon(
-              Icons.inventory_2_outlined,
-              size: 80,
-              color: AppColors.textTertiary.withValues(alpha: 0.2),
-            ),
-            const SizedBox(height: 16),
-            Text(
-              'No $status products yet',
-              style: AppTextStyles.bodyMedium.copyWith(
-                color: AppColors.textTertiary,
-                fontWeight: FontWeight.w700,
-              ),
-            ),
-          ],
-        ),
-      );
-    }
-
-    return ListView.builder(
-      padding: const EdgeInsets.all(24),
-      itemCount: filteredProducts.length,
-      itemBuilder: (context, index) {
-        final product = filteredProducts[index];
-        return _buildProductCard(product);
-      },
-    );
-  }
-
-  Widget _buildProductCard(Map<String, dynamic> product) {
+  Widget _buildSearchAndFilter() {
     return Container(
-      margin: const EdgeInsets.only(bottom: 20),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(24),
-        border: Border.all(color: const Color(0xFFF1F5F9)),
-        boxShadow: AppColors.softShadow,
-      ),
+      color: Colors.white,
+      padding: const EdgeInsets.all(16),
       child: Column(
         children: [
-          Padding(
-            padding: const EdgeInsets.all(16),
+          // Search Bar
+          TextField(
+            controller: _searchController,
+            onChanged: (value) {
+              setState(() {
+                _searchQuery = value;
+              });
+            },
+            decoration: InputDecoration(
+              hintText: 'Search products...',
+              prefixIcon: const Icon(
+                Icons.search,
+                color: AppColors.textTertiary,
+              ),
+              suffixIcon: _searchQuery.isNotEmpty
+                  ? IconButton(
+                      icon: const Icon(
+                        Icons.clear,
+                        color: AppColors.textTertiary,
+                      ),
+                      onPressed: () {
+                        _searchController.clear();
+                        setState(() {
+                          _searchQuery = '';
+                        });
+                      },
+                    )
+                  : null,
+              filled: true,
+              fillColor: const Color(0xFFF1F5F9),
+              border: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(16),
+                borderSide: BorderSide.none,
+              ),
+              contentPadding: const EdgeInsets.symmetric(vertical: 14),
+            ),
+          ),
+          const SizedBox(height: 12),
+          // Filter Chips
+          SingleChildScrollView(
+            scrollDirection: Axis.horizontal,
             child: Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                // Product Image Placeholder
-                Container(
-                  width: 80,
-                  height: 80,
-                  decoration: BoxDecoration(
-                    color: AppColors.iconBgLeads,
-                    borderRadius: BorderRadius.circular(16),
-                  ),
-                  child: Icon(
-                    product['image'] as IconData,
-                    color: AppColors.primary,
-                    size: 32,
-                  ),
+                _buildFilterChip('All', 'all'),
+                _buildFilterChip('Active', 'active'),
+                _buildFilterChip('Inactive', 'inactive'),
+                _buildFilterChip('Out of Stock', 'out_of_stock'),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildFilterChip(String label, String value) {
+    final isSelected = _selectedFilter == value;
+    return Padding(
+      padding: const EdgeInsets.only(right: 8),
+      child: FilterChip(
+        label: Text(label),
+        selected: isSelected,
+        onSelected: (selected) {
+          setState(() {
+            _selectedFilter = value;
+          });
+        },
+        backgroundColor: Colors.white,
+        selectedColor: AppColors.primary.withValues(alpha: 0.2),
+        checkmarkColor: AppColors.primary,
+        labelStyle: TextStyle(
+          color: isSelected ? AppColors.primary : AppColors.textSecondary,
+          fontWeight: isSelected ? FontWeight.w900 : FontWeight.w600,
+        ),
+        side: BorderSide(
+          color: isSelected ? AppColors.primary : const Color(0xFFE2E8F0),
+          width: isSelected ? 2 : 1,
+        ),
+      ),
+    );
+  }
+
+  Widget _buildProductCard(Product product) {
+    final hasImage = product.images != null && product.images!.isNotEmpty;
+    final imageUrl = hasImage ? product.images!.first : null;
+    final isLowStock = product.stockQuantity < 10;
+    final isOutOfStock = product.stockQuantity == 0;
+
+    return Card(
+      margin: const EdgeInsets.only(bottom: 16),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+      elevation: 2,
+      child: InkWell(
+        onTap: () {
+          Navigator.pushNamed(
+            context,
+            RouteNames.productDetail,
+            arguments: product,
+          );
+        },
+        borderRadius: BorderRadius.circular(20),
+        child: Padding(
+          padding: const EdgeInsets.all(16),
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              // Product Image
+              Container(
+                width: 80,
+                height: 80,
+                decoration: BoxDecoration(
+                  color: const Color(0xFFF1F5F9),
+                  borderRadius: BorderRadius.circular(16),
+                  border: Border.all(color: const Color(0xFFE2E8F0)),
                 ),
-                const SizedBox(width: 16),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Row(
-                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                        children: [
+                child: hasImage
+                    ? ClipRRect(
+                        borderRadius: BorderRadius.circular(16),
+                        child: imageUrl!.startsWith('http')
+                            ? CachedNetworkImage(
+                                imageUrl: imageUrl,
+                                fit: BoxFit.cover,
+                                placeholder: (context, url) => const Center(
+                                  child: CircularProgressIndicator(
+                                    strokeWidth: 2,
+                                  ),
+                                ),
+                                errorWidget: (context, url, error) =>
+                                    const Icon(
+                                      Icons.inventory_2_outlined,
+                                      size: 32,
+                                    ),
+                              )
+                            : Image.asset(
+                                imageUrl,
+                                fit: BoxFit.cover,
+                                errorBuilder: (context, error, stackTrace) =>
+                                    const Icon(
+                                      Icons.inventory_2_outlined,
+                                      size: 32,
+                                    ),
+                              ),
+                      )
+                    : const Icon(
+                        Icons.inventory_2_outlined,
+                        size: 32,
+                        color: AppColors.textTertiary,
+                      ),
+              ),
+              const SizedBox(width: 16),
+              // Product Info
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      children: [
+                        Expanded(
+                          child: Text(
+                            product.name,
+                            style: const TextStyle(
+                              fontWeight: FontWeight.w900,
+                              fontSize: 16,
+                            ),
+                            maxLines: 2,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                        ),
+                        if (product.status == 'active')
                           Container(
                             padding: const EdgeInsets.symmetric(
                               horizontal: 8,
                               vertical: 4,
                             ),
                             decoration: BoxDecoration(
-                              color: product['status'] == 'Active'
-                                  ? AppColors.iconBgViews
-                                  : AppColors.iconBgSales,
+                              color: Colors.green.withValues(alpha: 0.1),
                               borderRadius: BorderRadius.circular(8),
                             ),
-                            child: Text(
-                              product['status'],
+                            child: const Text(
+                              'Active',
                               style: TextStyle(
-                                color: product['status'] == 'Active'
-                                    ? AppColors.iconViews
-                                    : AppColors.iconSales,
+                                color: Colors.green,
                                 fontSize: 10,
                                 fontWeight: FontWeight.w900,
                               ),
                             ),
                           ),
-                          const Icon(
-                            Icons.more_horiz_rounded,
-                            color: AppColors.textTertiary,
-                          ),
-                        ],
-                      ),
-                      const SizedBox(height: 8),
+                      ],
+                    ),
+                    const SizedBox(height: 4),
+                    if (product.category != null)
                       Text(
-                        product['name'],
-                        style: AppTextStyles.h3.copyWith(
-                          fontWeight: FontWeight.w900,
-                          fontSize: 16,
-                        ),
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                      ),
-                      const SizedBox(height: 4),
-                      Text(
-                        product['category'],
-                        style: AppTextStyles.bodySmall.copyWith(
+                        product.category!,
+                        style: TextStyle(
                           color: AppColors.textTertiary,
-                          fontWeight: FontWeight.w700,
+                          fontSize: 12,
+                          fontWeight: FontWeight.w600,
                         ),
                       ),
-                      const SizedBox(height: 8),
-                      Text(
-                        product['price'],
-                        style: AppTextStyles.label.copyWith(
-                          color: AppColors.primary,
-                          fontSize: 18,
-                          fontWeight: FontWeight.w900,
+                    const SizedBox(height: 8),
+                    Row(
+                      children: [
+                        Text(
+                          '₹${product.price.toStringAsFixed(2)}',
+                          style: TextStyle(
+                            color: AppColors.primary,
+                            fontSize: 18,
+                            fontWeight: FontWeight.w900,
+                          ),
                         ),
-                      ),
-                    ],
-                  ),
+                        const SizedBox(width: 8),
+                        Text(
+                          '• MOQ: ${product.moq}',
+                          style: TextStyle(
+                            color: AppColors.textTertiary,
+                            fontSize: 12,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 8),
+                    Row(
+                      children: [
+                        Icon(
+                          Icons.inventory_outlined,
+                          size: 14,
+                          color: isOutOfStock
+                              ? Colors.red
+                              : isLowStock
+                              ? Colors.orange
+                              : Colors.green,
+                        ),
+                        const SizedBox(width: 4),
+                        Text(
+                          isOutOfStock
+                              ? 'Out of Stock'
+                              : isLowStock
+                              ? 'Low Stock (${product.stockQuantity})'
+                              : 'Stock: ${product.stockQuantity}',
+                          style: TextStyle(
+                            color: isOutOfStock
+                                ? Colors.red
+                                : isLowStock
+                                ? Colors.orange
+                                : Colors.green,
+                            fontSize: 12,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ],
                 ),
-              ],
-            ),
-          ),
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-            decoration: const BoxDecoration(
-              color: Color(0xFFF8FAFC),
-              borderRadius: BorderRadius.only(
-                bottomLeft: Radius.circular(24),
-                bottomRight: Radius.circular(24),
               ),
-            ),
-            child: Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
-                Row(
-                  children: [
-                    const Icon(
-                      Icons.inventory_rounded,
-                      size: 14,
-                      color: AppColors.textTertiary,
-                    ),
-                    const SizedBox(width: 4),
-                    Text(
-                      'Stock: ${product['stock']}',
-                      style: AppTextStyles.bodySmall.copyWith(
-                        fontWeight: FontWeight.w800,
-                      ),
-                    ),
-                  ],
-                ),
-                Row(
-                  children: [
-                    _buildQuickAction(Icons.edit_outlined, 'Edit', () {
-                      Navigator.pushNamed(context, RouteNames.editProduct);
-                    }),
-                    const SizedBox(width: 16),
-                    _buildQuickAction(Icons.share_outlined, 'Share', () {
-                      ScaffoldMessenger.of(context).showSnackBar(
-                        const SnackBar(
-                          content: Text('Sharing product link...'),
-                        ),
-                      );
-                    }),
-                  ],
-                ),
-              ],
-            ),
+            ],
           ),
-        ],
+        ),
       ),
     );
   }
 
-  Widget _buildQuickAction(IconData icon, String label, VoidCallback onTap) {
-    return GestureDetector(
-      onTap: onTap,
-      child: Row(
-        children: [
-          Icon(icon, size: 16, color: AppColors.primary),
-          const SizedBox(width: 4),
-          Text(
-            label,
-            style: AppTextStyles.bodySmall.copyWith(
-              color: AppColors.primary,
-              fontWeight: FontWeight.w900,
+  Widget _buildEmptyState() {
+    return Center(
+      child: Padding(
+        padding: const EdgeInsets.all(32),
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            Container(
+              padding: const EdgeInsets.all(32),
+              decoration: BoxDecoration(
+                color: AppColors.primary.withValues(alpha: 0.1),
+                shape: BoxShape.circle,
+              ),
+              child: Icon(
+                Icons.inventory_2_outlined,
+                size: 80,
+                color: AppColors.primary,
+              ),
             ),
-          ),
-        ],
+            const SizedBox(height: 24),
+            Text(
+              'No Products Yet',
+              style: AppTextStyles.h2.copyWith(fontWeight: FontWeight.w900),
+            ),
+            const SizedBox(height: 8),
+            Text(
+              'Start adding products to showcase your catalog to buyers.',
+              textAlign: TextAlign.center,
+              style: AppTextStyles.bodyMedium.copyWith(
+                color: AppColors.textTertiary,
+              ),
+            ),
+            const SizedBox(height: 24),
+            ElevatedButton.icon(
+              onPressed: () {
+                context.read<ProductFormProvider>().clearForm();
+                Navigator.pushNamed(context, RouteNames.addProductBasic);
+              },
+              icon: const Icon(Icons.add),
+              label: const Text('Add Your First Product'),
+              style: ElevatedButton.styleFrom(
+                backgroundColor: AppColors.primary,
+                foregroundColor: Colors.white,
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 24,
+                  vertical: 16,
+                ),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(16),
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildNoResultsState() {
+    return Center(
+      child: Padding(
+        padding: const EdgeInsets.all(32),
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            Icon(Icons.search_off, size: 80, color: AppColors.textTertiary),
+            const SizedBox(height: 16),
+            Text(
+              'No Products Found',
+              style: AppTextStyles.h3.copyWith(fontWeight: FontWeight.w900),
+            ),
+            const SizedBox(height: 8),
+            Text(
+              'Try adjusting your search or filters',
+              textAlign: TextAlign.center,
+              style: AppTextStyles.bodyMedium.copyWith(
+                color: AppColors.textTertiary,
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildErrorState(String error) {
+    return Center(
+      child: Padding(
+        padding: const EdgeInsets.all(32),
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            Icon(Icons.error_outline, size: 80, color: Colors.red),
+            const SizedBox(height: 16),
+            Text(
+              'Error Loading Products',
+              style: AppTextStyles.h3.copyWith(fontWeight: FontWeight.w900),
+            ),
+            const SizedBox(height: 8),
+            Text(
+              error,
+              textAlign: TextAlign.center,
+              style: AppTextStyles.bodyMedium.copyWith(
+                color: AppColors.textTertiary,
+              ),
+            ),
+            const SizedBox(height: 24),
+            ElevatedButton.icon(
+              onPressed: () {
+                context.read<ProductViewModel>().fetchProducts();
+              },
+              icon: const Icon(Icons.refresh),
+              label: const Text('Retry'),
+              style: ElevatedButton.styleFrom(
+                backgroundColor: AppColors.primary,
+                foregroundColor: Colors.white,
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }

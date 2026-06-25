@@ -71,4 +71,36 @@ class ChatViewModel extends ChangeNotifier {
       return false;
     }
   }
+
+  Future<void> sendMessage(String conversationId, String content) async {
+    // Add message locally for immediate feedback (optional, but good for UX)
+    final tempMsg = Message(
+      id: 'temp_${DateTime.now().millisecondsSinceEpoch}',
+      senderId: 'me', // Assuming 'me' for current user
+      content: content,
+      sentAt: DateTime.now(),
+      isMe: true,
+    );
+    _currentMessages.add(tempMsg);
+    notifyListeners();
+
+    try {
+      final realMsg = await _chatRepository.sendMessage(
+        conversationId,
+        content,
+      );
+      // Replace temp message with real one from server
+      final index = _currentMessages.indexOf(tempMsg);
+      if (index != -1) {
+        _currentMessages[index] = realMsg;
+      }
+      notifyListeners();
+    } on Failure catch (e) {
+      _currentMessages.remove(tempMsg);
+      _setError(e.message);
+    } catch (e) {
+      _currentMessages.remove(tempMsg);
+      _setError(e.toString());
+    }
+  }
 }

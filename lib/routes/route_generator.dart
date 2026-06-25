@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'route_names.dart';
 import '../presentation/orders/screens/order_list_screen.dart';
 import '../presentation/orders/screens/order_detail_screen.dart';
+import '../data/models/order/order_model.dart';
 import '../presentation/orders/screens/shipment_tracking_screen.dart';
 import '../presentation/auth/screens/splash_screen.dart';
 import '../presentation/auth/screens/account_type_screen.dart';
@@ -14,7 +15,9 @@ import '../presentation/dashboard/screens/seller_home_screen.dart';
 import '../presentation/dashboard/screens/announcements_screen.dart';
 import '../presentation/dashboard/screens/notification_center_screen.dart';
 import '../presentation/dashboard/screens/profile_completion_screen.dart';
+import '../presentation/ai/screens/ai_assistant_screen.dart';
 import '../presentation/products/screens/product_list_screen.dart';
+import '../presentation/products/screens/product_detail_screen.dart';
 import '../presentation/products/screens/add_product_basic_screen.dart';
 import '../presentation/products/screens/add_product_media_screen.dart';
 import '../presentation/products/screens/add_product_price_moq_screen.dart';
@@ -39,17 +42,17 @@ import '../presentation/business_profile/screens/public_profile_preview_screen.d
 // Verification
 import '../presentation/verification/screens/business_details_screen.dart';
 import '../presentation/verification/screens/document_upload_screen.dart';
-import '../presentation/verification/screens/service_area_screen.dart';
+import '../presentation/onboarding/screens/service_area_screen.dart';
 import '../presentation/verification/screens/verification_status_screen.dart';
 import '../presentation/verification/screens/rejection_reason_screen.dart';
 
 // Chat
 import '../presentation/chat/screens/chat_inbox_screen.dart';
 import '../presentation/chat/screens/chat_screen.dart';
+import '../presentation/chat/screens/quick_reply_templates_screen.dart';
 import '../presentation/chat/screens/enquiry_chat_thread_screen.dart';
 import '../presentation/chat/screens/chat_settings_screen.dart';
 import '../presentation/chat/screens/media_preview_screen.dart';
-import '../presentation/chat/screens/quick_reply_templates_screen.dart';
 
 // Subscription
 import '../presentation/subscription/screens/subscription_plans_screen.dart';
@@ -164,6 +167,14 @@ import '../presentation/system/screens/feature_rollout_screen.dart';
 import '../presentation/system/screens/maintenance_mode_screen.dart';
 import '../presentation/system/screens/account_suspension_screen.dart';
 
+// RFQ
+import '../presentation/rfq/screens/rfq_list_screen.dart';
+import '../presentation/rfq/screens/rfq_detail_screen.dart';
+import '../presentation/rfq/screens/submit_quote_screen.dart';
+import '../domain/entities/rfq/rfq.dart';
+import '../domain/entities/product/product.dart' as entities;
+import '../domain/entities/lead/lead.dart';
+
 class RouteGenerator {
   static Route<dynamic> generateRoute(RouteSettings settings) {
     switch (settings.name) {
@@ -201,14 +212,29 @@ class RouteGenerator {
         return MaterialPageRoute(
           builder: (_) => const ProfileCompletionScreen(),
         );
+      case RouteNames.aiAssistant:
+        return MaterialPageRoute(builder: (_) => const AIAssistantScreen());
 
       // Products
       case RouteNames.productList:
         return MaterialPageRoute(builder: (_) => const ProductListScreen());
+      case RouteNames.productDetail:
+        final product = settings.arguments as entities.Product;
+        return MaterialPageRoute(
+          builder: (_) => ProductDetailScreen(product: product),
+        );
       case RouteNames.addProductBasic:
         return MaterialPageRoute(builder: (_) => const AddProductBasicScreen());
       case RouteNames.addProductMedia:
         return MaterialPageRoute(builder: (_) => const AddProductMediaScreen());
+      case RouteNames.addProductPriceMoq:
+        return MaterialPageRoute(
+          builder: (_) => const AddProductPriceMoqScreen(),
+        );
+      case RouteNames.addProductSpecification:
+        return MaterialPageRoute(
+          builder: (_) => const AddProductSpecificationScreen(),
+        );
       case RouteNames.addProductPrice:
         return MaterialPageRoute(
           builder: (_) => const AddProductPriceMoqScreen(),
@@ -218,7 +244,10 @@ class RouteGenerator {
           builder: (_) => const AddProductSpecificationScreen(),
         );
       case RouteNames.editProduct:
-        return MaterialPageRoute(builder: (_) => const EditProductScreen());
+        final product = settings.arguments as entities.Product;
+        return MaterialPageRoute(
+          builder: (_) => EditProductScreen(product: product),
+        );
       case RouteNames.productPreview:
         return MaterialPageRoute(builder: (_) => const ProductPreviewScreen());
       case RouteNames.productStatus:
@@ -230,10 +259,20 @@ class RouteGenerator {
       case RouteNames.leadList:
         return MaterialPageRoute(builder: (_) => const LeadListScreen());
       case RouteNames.leadDetail:
-        final lead = settings.arguments as Map<String, dynamic>;
+        final lead = settings.arguments as Lead;
         return MaterialPageRoute(builder: (_) => LeadDetailScreen(lead: lead));
       case RouteNames.salesAnalytics:
         return MaterialPageRoute(builder: (_) => const SalesAnalyticsScreen());
+
+      // RFQ
+      case RouteNames.rfqList:
+        return MaterialPageRoute(builder: (_) => const RfqListScreen());
+      case RouteNames.rfqDetail:
+        final rfq = settings.arguments as Rfq;
+        return MaterialPageRoute(builder: (_) => RfqDetailScreen(rfq: rfq));
+      case RouteNames.submitQuote:
+        final rfq = settings.arguments as Rfq;
+        return MaterialPageRoute(builder: (_) => SubmitQuoteScreen(rfq: rfq));
 
       // Business Profile
       case RouteNames.viewProfile:
@@ -275,7 +314,11 @@ class RouteGenerator {
       case RouteNames.chatInbox:
         return MaterialPageRoute(builder: (_) => const ChatInboxScreen());
       case RouteNames.chat:
-        return MaterialPageRoute(builder: (_) => const ChatScreen());
+        final args = settings.arguments as Map<String, dynamic>;
+        return MaterialPageRoute(
+          builder: (_) =>
+              ChatScreen(chatId: args['chatId'], name: args['name']),
+        );
       case RouteNames.enquiryChatThread:
         return MaterialPageRoute(
           builder: (_) => const EnquiryChatThreadScreen(),
@@ -351,7 +394,7 @@ class RouteGenerator {
       case RouteNames.orderList:
         return MaterialPageRoute(builder: (_) => const OrderListScreen());
       case RouteNames.orderDetail:
-        final order = settings.arguments as Map<String, dynamic>;
+        final order = settings.arguments as OrderModel;
         return MaterialPageRoute(
           builder: (_) => OrderDetailScreen(order: order),
         );

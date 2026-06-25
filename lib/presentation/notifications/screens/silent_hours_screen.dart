@@ -59,7 +59,7 @@ class _SilentHoursScreenState extends State<SilentHoursScreen> {
                 value: _silentHoursEnabled,
                 onChanged: (value) =>
                     setState(() => _silentHoursEnabled = value),
-                activeColor: AppColors.primary,
+                activeThumbColor: AppColors.primary,
               ),
             ),
             if (_silentHoursEnabled) ...[

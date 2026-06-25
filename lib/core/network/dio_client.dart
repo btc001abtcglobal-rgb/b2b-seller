@@ -1,5 +1,6 @@
 import 'package:dio/dio.dart';
 import 'api_config.dart';
+import 'auth_interceptor.dart';
 
 class DioClient {
   final Dio _dio;
@@ -17,7 +18,8 @@ class DioClient {
           responseType: ResponseType.json,
         ),
       ) {
-    _dio.interceptors.add(
+    _dio.interceptors.addAll([
+      AuthInterceptor(),
       LogInterceptor(
         request: true,
         requestHeader: true,
@@ -26,7 +28,7 @@ class DioClient {
         responseBody: true,
         error: true,
       ),
-    );
+    ]);
   }
 
   Dio get dio => _dio;

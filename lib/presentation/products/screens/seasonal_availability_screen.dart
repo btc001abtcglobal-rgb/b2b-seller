@@ -235,7 +235,7 @@ class _SeasonalAvailabilityScreenState
                     product.isSeasonallyAvailable = value;
                   });
                 },
-                activeColor: AppColors.primary,
+                activeThumbColor: AppColors.primary,
               ),
             ],
           ),

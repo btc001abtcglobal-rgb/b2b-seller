@@ -1,6 +1,9 @@
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
 import '../../../config/app_colors.dart';
 import '../../../config/app_text_styles.dart';
+import '../../../domain/entities/notification/notification.dart';
+import '../../notifications/providers/notification_provider.dart';
 
 class NotificationCenterScreen extends StatefulWidget {
   const NotificationCenterScreen({super.key});
@@ -14,45 +17,13 @@ class _NotificationCenterScreenState extends State<NotificationCenterScreen> {
   int _selectedTab = 0;
   final List<String> _tabs = ['All', 'Unread', 'Important'];
 
-  final List<Map<String, dynamic>> _notifications = [
-    {
-      'title': 'New Lead Received',
-      'description': 'Amit Buyer is interested in Heavy Duty Lathe Machine',
-      'time': '2 hours ago',
-      'icon': Icons.people,
-      'color': AppColors.primary,
-      'isRead': false,
-      'isImportant': true,
-    },
-    {
-      'title': 'Payment Successful',
-      'description':
-          'Your Premium subscription payment of ₹2,999 was successful',
-      'time': '1 day ago',
-      'icon': Icons.payment,
-      'color': AppColors.success,
-      'isRead': false,
-      'isImportant': false,
-    },
-    {
-      'title': 'Profile Verified',
-      'description': 'Your business profile has been verified successfully',
-      'time': '2 days ago',
-      'icon': Icons.verified,
-      'color': const Color(0xFF8B5CF6),
-      'isRead': true,
-      'isImportant': true,
-    },
-    {
-      'title': 'New Message',
-      'description': 'You have a new message from Raj Industries',
-      'time': '3 days ago',
-      'icon': Icons.message,
-      'color': const Color(0xFF3B82F6),
-      'isRead': true,
-      'isImportant': false,
-    },
-  ];
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      context.read<NotificationViewModel>().fetchNotifications();
+    });
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -74,26 +45,15 @@ class _NotificationCenterScreenState extends State<NotificationCenterScreen> {
           PopupMenuButton<String>(
             icon: const Icon(Icons.more_vert),
             onSelected: (value) {
+              final viewModel = context.read<NotificationViewModel>();
               if (value == 'mark_all') {
-                setState(() {
-                  for (var n in _notifications) {
-                    n['isRead'] = true;
-                  }
-                });
+                viewModel.markAllAsRead();
                 ScaffoldMessenger.of(context).showSnackBar(
                   const SnackBar(
                     content: Text('All notifications marked as read'),
                   ),
                 );
-              } else if (value == 'clear') {
-                setState(() {
-                  _notifications.clear();
-                });
-                ScaffoldMessenger.of(context).showSnackBar(
-                  const SnackBar(content: Text('All notifications cleared')),
-                );
               } else if (value == 'settings') {
-                // Navigate to notification settings if it exists, or show snackbar
                 ScaffoldMessenger.of(context).showSnackBar(
                   const SnackBar(
                     content: Text('Opening notification settings...'),
@@ -110,44 +70,67 @@ class _NotificationCenterScreenState extends State<NotificationCenterScreen> {
                 value: 'settings',
                 child: Text('Notification settings'),
               ),
-              const PopupMenuItem(value: 'clear', child: Text('Clear all')),
             ],
           ),
         ],
       ),
-      body: Column(
-        children: [
-          Container(
-            color: Colors.white,
-            padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 16),
-            child: _buildTabs(),
-          ),
-          Expanded(
-            child: ListView.builder(
-              padding: const EdgeInsets.all(24),
-              itemCount: _getFilteredNotifications().length,
-              itemBuilder: (context, index) {
-                return _buildNotificationCard(
-                  _getFilteredNotifications()[index],
-                );
-              },
-            ),
-          ),
-        ],
+      body: Consumer<NotificationViewModel>(
+        builder: (context, viewModel, child) {
+          if (viewModel.isLoading && viewModel.notifications.isEmpty) {
+            return const Center(child: CircularProgressIndicator());
+          }
+
+          final filteredNotifications = _getFilteredNotifications(
+            viewModel.notifications,
+          );
+
+          return Column(
+            children: [
+              Container(
+                color: Colors.white,
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 24,
+                  vertical: 16,
+                ),
+                child: _buildTabs(viewModel.notifications),
+              ),
+              Expanded(
+                child: RefreshIndicator(
+                  onRefresh: () => viewModel.fetchNotifications(),
+                  child: filteredNotifications.isEmpty
+                      ? _buildEmptyState()
+                      : ListView.builder(
+                          padding: const EdgeInsets.all(24),
+                          itemCount: filteredNotifications.length,
+                          itemBuilder: (context, index) {
+                            return _buildNotificationCard(
+                              filteredNotifications[index],
+                              viewModel,
+                            );
+                          },
+                        ),
+                ),
+              ),
+            ],
+          );
+        },
       ),
     );
   }
 
-  List<Map<String, dynamic>> _getFilteredNotifications() {
+  List<NotificationEntity> _getFilteredNotifications(
+    List<NotificationEntity> all,
+  ) {
     if (_selectedTab == 1) {
-      return _notifications.where((n) => !n['isRead']).toList();
+      return all.where((n) => !n.isRead).toList();
     } else if (_selectedTab == 2) {
-      return _notifications.where((n) => n['isImportant']).toList();
+      // Logic for "Important" - can be based on type (alert/urgent)
+      return all.where((n) => n.type == 'alert' || n.type == 'urgent').toList();
     }
-    return _notifications;
+    return all;
   }
 
-  Widget _buildTabs() {
+  Widget _buildTabs(List<NotificationEntity> all) {
     return Row(
       children: _tabs.asMap().entries.map((entry) {
         final index = entry.key;
@@ -156,9 +139,11 @@ class _NotificationCenterScreenState extends State<NotificationCenterScreen> {
 
         int count = 0;
         if (index == 1) {
-          count = _notifications.where((n) => !n['isRead']).length;
+          count = all.where((n) => !n.isRead).length;
         } else if (index == 2) {
-          count = _notifications.where((n) => n['isImportant']).length;
+          count = all
+              .where((n) => n.type == 'alert' || n.type == 'urgent')
+              .length;
         }
 
         return Expanded(
@@ -214,9 +199,16 @@ class _NotificationCenterScreenState extends State<NotificationCenterScreen> {
     );
   }
 
-  Widget _buildNotificationCard(Map<String, dynamic> notification) {
+  Widget _buildNotificationCard(
+    NotificationEntity notification,
+    NotificationViewModel viewModel,
+  ) {
+    final iconData = _getNotificationIcon(notification.type);
+    final color = _getNotificationColor(notification.type);
+    final timeStr = _getTimeString(notification.createdAt);
+
     return Dismissible(
-      key: Key(notification['title']),
+      key: Key(notification.id),
       direction: DismissDirection.endToStart,
       background: Container(
         margin: const EdgeInsets.only(bottom: 12),
@@ -229,98 +221,164 @@ class _NotificationCenterScreenState extends State<NotificationCenterScreen> {
         child: const Icon(Icons.delete, color: Colors.white),
       ),
       onDismissed: (direction) {
-        setState(() {
-          _notifications.remove(notification);
-        });
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('${notification['title']} dismissed')),
-        );
+        viewModel.deleteNotification(notification.id);
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text('Notification deleted')));
       },
-      child: Container(
-        margin: const EdgeInsets.only(bottom: 12),
-        padding: const EdgeInsets.all(16),
-        decoration: BoxDecoration(
-          color: notification['isRead']
-              ? Colors.white
-              : AppColors.primary.withValues(alpha: 0.05),
-          borderRadius: BorderRadius.circular(16),
-          boxShadow: AppColors.softShadow,
-          border: Border.all(
-            color: notification['isRead']
-                ? Colors.transparent
-                : AppColors.primary.withValues(alpha: 0.1),
+      child: GestureDetector(
+        onTap: () {
+          if (!notification.isRead) {
+            viewModel.markAsRead(notification.id);
+          }
+        },
+        child: Container(
+          margin: const EdgeInsets.only(bottom: 12),
+          padding: const EdgeInsets.all(16),
+          decoration: BoxDecoration(
+            color: notification.isRead
+                ? Colors.white
+                : AppColors.primary.withValues(alpha: 0.05),
+            borderRadius: BorderRadius.circular(16),
+            boxShadow: AppColors.softShadow,
+            border: Border.all(
+              color: notification.isRead
+                  ? Colors.transparent
+                  : AppColors.primary.withValues(alpha: 0.1),
+            ),
           ),
-        ),
-        child: Row(
-          children: [
-            Container(
-              padding: const EdgeInsets.all(12),
-              decoration: BoxDecoration(
-                color: notification['color'].withValues(alpha: 0.1),
-                borderRadius: BorderRadius.circular(12),
+          child: Row(
+            children: [
+              Container(
+                padding: const EdgeInsets.all(12),
+                decoration: BoxDecoration(
+                  color: color.withValues(alpha: 0.1),
+                  borderRadius: BorderRadius.circular(12),
+                ),
+                child: Icon(iconData, color: color, size: 24),
               ),
-              child: Icon(
-                notification['icon'],
-                color: notification['color'],
-                size: 24,
-              ),
-            ),
-            const SizedBox(width: 12),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Row(
-                    children: [
-                      Expanded(
-                        child: Text(
-                          notification['title'],
-                          style: AppTextStyles.bodyMedium.copyWith(
-                            fontWeight: FontWeight.w900,
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      children: [
+                        Expanded(
+                          child: Text(
+                            notification.title,
+                            style: AppTextStyles.bodyMedium.copyWith(
+                              fontWeight: FontWeight.w900,
+                            ),
                           ),
                         ),
+                        if (!notification.isRead)
+                          Container(
+                            width: 8,
+                            height: 8,
+                            decoration: const BoxDecoration(
+                              color: AppColors.primary,
+                              shape: BoxShape.circle,
+                            ),
+                          ),
+                      ],
+                    ),
+                    const SizedBox(height: 4),
+                    Text(
+                      notification.message,
+                      style: AppTextStyles.bodySmall.copyWith(
+                        color: AppColors.textSecondary,
                       ),
-                      if (!notification['isRead'])
-                        Container(
-                          width: 8,
-                          height: 8,
-                          decoration: const BoxDecoration(
-                            color: AppColors.primary,
-                            shape: BoxShape.circle,
-                          ),
-                        ),
-                      if (notification['isImportant'])
-                        Padding(
-                          padding: const EdgeInsets.only(left: 8),
-                          child: Icon(
-                            Icons.star,
-                            color: AppColors.warning,
-                            size: 16,
-                          ),
-                        ),
-                    ],
-                  ),
-                  const SizedBox(height: 4),
-                  Text(
-                    notification['description'],
-                    style: AppTextStyles.bodySmall.copyWith(
-                      color: AppColors.textSecondary,
                     ),
-                  ),
-                  const SizedBox(height: 4),
-                  Text(
-                    notification['time'],
-                    style: AppTextStyles.bodySmall.copyWith(
-                      color: AppColors.textTertiary,
-                      fontSize: 11,
+                    const SizedBox(height: 4),
+                    Text(
+                      timeStr,
+                      style: AppTextStyles.bodySmall.copyWith(
+                        color: AppColors.textTertiary,
+                        fontSize: 11,
+                      ),
                     ),
-                  ),
-                ],
+                  ],
+                ),
               ),
-            ),
-          ],
+            ],
+          ),
         ),
       ),
     );
+  }
+
+  Widget _buildEmptyState() {
+    return Center(
+      child: Column(
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          Icon(
+            Icons.notifications_none_rounded,
+            size: 80,
+            color: AppColors.textTertiary.withValues(alpha: 0.5),
+          ),
+          const SizedBox(height: 16),
+          Text(
+            'No notifications yet',
+            style: AppTextStyles.bodyMedium.copyWith(
+              color: AppColors.textTertiary,
+              fontWeight: FontWeight.w600,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  IconData _getNotificationIcon(String type) {
+    switch (type) {
+      case 'lead':
+        return Icons.people;
+      case 'payment':
+        return Icons.payment;
+      case 'verification':
+        return Icons.verified;
+      case 'message':
+        return Icons.message;
+      case 'alert':
+        return Icons.warning;
+      case 'urgent':
+        return Icons.notification_important;
+      default:
+        return Icons.notifications;
+    }
+  }
+
+  Color _getNotificationColor(String type) {
+    switch (type) {
+      case 'lead':
+        return AppColors.primary;
+      case 'payment':
+        return AppColors.success;
+      case 'verification':
+        return const Color(0xFF8B5CF6);
+      case 'message':
+        return const Color(0xFF3B82F6);
+      case 'alert':
+        return AppColors.warning;
+      case 'urgent':
+        return AppColors.error;
+      default:
+        return AppColors.primary;
+    }
+  }
+
+  String _getTimeString(DateTime dateTime) {
+    final diff = DateTime.now().difference(dateTime);
+    if (diff.inMinutes < 60) {
+      return '${diff.inMinutes}m ago';
+    } else if (diff.inHours < 24) {
+      return '${diff.inHours}h ago';
+    } else if (diff.inDays < 7) {
+      return '${diff.inDays}d ago';
+    } else {
+      return '${dateTime.day}/${dateTime.month}/${dateTime.year}';
+    }
   }
 }

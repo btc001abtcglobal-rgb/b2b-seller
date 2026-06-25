@@ -107,7 +107,7 @@ class _BusinessHoursScreenState extends State<BusinessHoursScreen> {
                       value: _autoReplyEnabled,
                       onChanged: (value) =>
                           setState(() => _autoReplyEnabled = value),
-                      activeColor: AppColors.primary,
+                      activeThumbColor: AppColors.primary,
                     ),
                   ),
                   const SizedBox(height: 16),
@@ -246,7 +246,7 @@ class _BusinessHoursScreenState extends State<BusinessHoursScreen> {
                 _businessHours[day]!['enabled'] = value;
               });
             },
-            activeColor: AppColors.primary,
+            activeThumbColor: AppColors.primary,
           ),
         ],
       ),

@@ -27,6 +27,7 @@ class MediaPreviewScreen extends StatelessWidget {
           IconButton(
             icon: const Icon(Icons.share, color: Colors.white),
             onPressed: () {
+              // ignore: deprecated_member_use
               Share.share(
                 'Check out this media: https://example.com/media.jpg',
               );

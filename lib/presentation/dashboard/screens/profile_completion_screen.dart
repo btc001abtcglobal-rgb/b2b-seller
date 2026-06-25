@@ -1,60 +1,15 @@
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
 import '../../../config/app_colors.dart';
 import '../../../config/app_text_styles.dart';
 import '../../../routes/route_names.dart';
+import '../../business_profile/providers/business_provider.dart';
 
 class ProfileCompletionScreen extends StatelessWidget {
   const ProfileCompletionScreen({super.key});
 
   @override
   Widget build(BuildContext context) {
-    final completionPercentage = 65;
-
-    final List<Map<String, dynamic>> steps = [
-      {
-        'title': 'Basic Information',
-        'description': 'Add business name, type, and description',
-        'isCompleted': true,
-        'route': RouteNames.editProfile,
-        'icon': Icons.business,
-      },
-      {
-        'title': 'Upload Logo & Banner',
-        'description': 'Add your business logo and banner image',
-        'isCompleted': true,
-        'route': RouteNames.uploadLogoBanner,
-        'icon': Icons.image,
-      },
-      {
-        'title': 'Business Verification',
-        'description': 'Upload GST, PAN, and other documents',
-        'isCompleted': true,
-        'route': RouteNames.businessDetails,
-        'icon': Icons.verified_user,
-      },
-      {
-        'title': 'Add Products',
-        'description': 'Add at least 5 products to your catalog',
-        'isCompleted': false,
-        'route': RouteNames.addProductBasic,
-        'icon': Icons.inventory,
-      },
-      {
-        'title': 'Working Hours',
-        'description': 'Set your business working hours',
-        'isCompleted': false,
-        'route': RouteNames.workingHoursContact,
-        'icon': Icons.access_time,
-      },
-      {
-        'title': 'Certifications',
-        'description': 'Add business certifications and awards',
-        'isCompleted': false,
-        'route': RouteNames.descriptionCertification,
-        'icon': Icons.workspace_premium,
-      },
-    ];
-
     return Scaffold(
       backgroundColor: AppColors.background,
       appBar: AppBar(
@@ -70,17 +25,76 @@ class ProfileCompletionScreen extends StatelessWidget {
         ),
         centerTitle: true,
       ),
-      body: SingleChildScrollView(
-        padding: const EdgeInsets.all(24),
-        child: Column(
-          children: [
-            _buildProgressCard(completionPercentage),
-            const SizedBox(height: 24),
-            _buildBenefitsCard(),
-            const SizedBox(height: 24),
-            ...steps.map((step) => _buildStepCard(context, step)),
-          ],
-        ),
+      body: Consumer<BusinessViewModel>(
+        builder: (context, viewModel, child) {
+          final business = viewModel.business;
+          final completionPercentage =
+              business?.profileCompletionPercentage ?? 0;
+
+          final List<Map<String, dynamic>> steps = [
+            {
+              'title': 'Basic Information',
+              'description': 'Add business name, type, and description',
+              'isCompleted':
+                  business?.name != null && business!.name.isNotEmpty,
+              'route': RouteNames.editProfile,
+              'icon': Icons.business,
+            },
+            {
+              'title': 'Upload Logo & Banner',
+              'description': 'Add your business logo and banner image',
+              'isCompleted':
+                  business?.logoUrl != null && business?.bannerUrl != null,
+              'route': RouteNames.uploadLogoBanner,
+              'icon': Icons.image,
+            },
+            {
+              'title': 'Business Verification',
+              'description': 'Upload GST, PAN, and other documents',
+              'isCompleted': business?.taxId != null,
+              'route': RouteNames.businessDetails,
+              'icon': Icons.verified_user,
+            },
+            {
+              'title': 'Contact Details',
+              'description': 'Add phone, email and address',
+              'isCompleted': business?.phone != null && business?.email != null,
+              'route': RouteNames.workingHoursContact,
+              'icon': Icons.contact_phone,
+            },
+            {
+              'title': 'Working Hours',
+              'description': 'Set your business working hours',
+              'isCompleted':
+                  business?.workingHours != null &&
+                  business!.workingHours!.isNotEmpty,
+              'route': RouteNames.workingHoursContact,
+              'icon': Icons.access_time,
+            },
+            {
+              'title': 'Certifications',
+              'description': 'Add business certifications and awards',
+              'isCompleted':
+                  business?.certifications != null &&
+                  business!.certifications!.isNotEmpty,
+              'route': RouteNames.descriptionCertification,
+              'icon': Icons.workspace_premium,
+            },
+          ];
+
+          return SingleChildScrollView(
+            padding: const EdgeInsets.all(24),
+            child: Column(
+              children: [
+                _buildProgressCard(completionPercentage),
+                const SizedBox(height: 24),
+                _buildBenefitsCard(),
+                const SizedBox(height: 24),
+                ...steps.map((step) => _buildStepCard(context, step)),
+              ],
+            ),
+          );
+        },
       ),
     );
   }

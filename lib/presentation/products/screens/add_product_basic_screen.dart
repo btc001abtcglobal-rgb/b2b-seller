@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
 import '../../../config/app_colors.dart';
 import '../../../config/app_text_styles.dart';
 import '../../../routes/route_names.dart';
+import '../providers/product_form_provider.dart';
 
 class AddProductBasicScreen extends StatefulWidget {
   const AddProductBasicScreen({super.key});
@@ -11,7 +13,9 @@ class AddProductBasicScreen extends StatefulWidget {
 }
 
 class _AddProductBasicScreenState extends State<AddProductBasicScreen> {
+  final _formKey = GlobalKey<FormState>();
   final TextEditingController _nameController = TextEditingController();
+  final TextEditingController _skuController = TextEditingController();
   final TextEditingController _descController = TextEditingController();
   String _selectedCategory = 'Industrial Machinery';
 
@@ -20,11 +24,25 @@ class _AddProductBasicScreenState extends State<AddProductBasicScreen> {
     'Machine Tools',
     'Power Tools',
     'Safety Gear',
+    'Electronics',
+    'Construction Materials',
+    'Chemicals',
+    'Textiles',
   ];
 
   @override
+  void initState() {
+    super.initState();
+    debugPrint('\n📱 ========== ADD PRODUCT BASIC SCREEN ==========');
+    debugPrint('🎯 Screen: Step 1 - Basic Information');
+    debugPrint('👤 User started adding a new product');
+  }
+
+  @override
   void dispose() {
+    debugPrint('🚪 Leaving Basic Info screen');
     _nameController.dispose();
+    _skuController.dispose();
     _descController.dispose();
     super.dispose();
   }
@@ -47,56 +65,69 @@ class _AddProductBasicScreenState extends State<AddProductBasicScreen> {
         centerTitle: true,
       ),
       body: SafeArea(
-        child: Column(
-          children: [
-            _buildStepIndicator(1),
-            Expanded(
-              child: SingleChildScrollView(
-                padding: const EdgeInsets.all(24),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      'Basic Information',
-                      style: AppTextStyles.h1.copyWith(
-                        fontSize: 28,
-                        fontWeight: FontWeight.w900,
+        child: Form(
+          key: _formKey,
+          child: Column(
+            children: [
+              _buildStepIndicator(1),
+              Expanded(
+                child: SingleChildScrollView(
+                  padding: const EdgeInsets.all(24),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        'Basic Information',
+                        style: AppTextStyles.h1.copyWith(
+                          fontSize: 28,
+                          fontWeight: FontWeight.w900,
+                        ),
                       ),
-                    ),
-                    const SizedBox(height: 8),
-                    Text(
-                      'Start with the core details of your product.',
-                      style: AppTextStyles.bodyMedium.copyWith(
-                        color: AppColors.textTertiary,
-                        fontWeight: FontWeight.w600,
+                      const SizedBox(height: 8),
+                      Text(
+                        'Start with the core details of your product.',
+                        style: AppTextStyles.bodyMedium.copyWith(
+                          color: AppColors.textTertiary,
+                          fontWeight: FontWeight.w600,
+                        ),
                       ),
-                    ),
-                    const SizedBox(height: 32),
-                    _buildTextField(
-                      'Product Name',
-                      'e.g. Heavy Duty Lathe',
-                      _nameController,
-                      Icons.inventory_2_outlined,
-                    ),
-                    const SizedBox(height: 20),
-                    _buildDropdownField(
-                      'Category',
-                      _selectedCategory,
-                      _categories,
-                      (val) => setState(() => _selectedCategory = val!),
-                    ),
-                    const SizedBox(height: 20),
-                    _buildTextArea(
-                      'Description',
-                      'Tell buyers more about the product...',
-                      _descController,
-                    ),
-                  ],
+                      const SizedBox(height: 32),
+                      _buildTextField(
+                        'Product Name *',
+                        'e.g. Heavy Duty Lathe',
+                        _nameController,
+                        Icons.inventory_2_outlined,
+                        required: true,
+                      ),
+                      const SizedBox(height: 20),
+                      _buildTextField(
+                        'SKU (Optional)',
+                        'e.g. PROD-001',
+                        _skuController,
+                        Icons.qr_code_outlined,
+                        required: false,
+                      ),
+                      const SizedBox(height: 20),
+                      _buildDropdownField(
+                        'Category *',
+                        _selectedCategory,
+                        _categories,
+                        (val) => setState(() => _selectedCategory = val!),
+                      ),
+                      const SizedBox(height: 20),
+                      _buildTextArea(
+                        'Description *',
+                        'Tell buyers more about the product...',
+                        _descController,
+                        required: true,
+                      ),
+                    ],
+                  ),
                 ),
               ),
-            ),
-            _buildBottomBar(),
-          ],
+              _buildBottomBar(),
+            ],
+          ),
         ),
       ),
     );
@@ -132,8 +163,30 @@ class _AddProductBasicScreenState extends State<AddProductBasicScreen> {
       child: SizedBox(
         width: double.infinity,
         child: ElevatedButton(
-          onPressed: () =>
-              Navigator.pushNamed(context, RouteNames.addProductMedia),
+          onPressed: () {
+            if (_formKey.currentState!.validate()) {
+              debugPrint('\n✅ Basic Info Form Validated');
+              debugPrint('➡️ Proceeding to Media screen...');
+
+              // Save data to provider
+              context.read<ProductFormProvider>().updateBasicInfo(
+                name: _nameController.text.trim(),
+                category: _selectedCategory,
+                description: _descController.text.trim(),
+                sku: _skuController.text.trim().isEmpty
+                    ? null
+                    : _skuController.text.trim(),
+              );
+
+              debugPrint('💾 Data saved to provider');
+              debugPrint('🎬 Navigating to: Add Product Media');
+
+              // Navigate to next step
+              Navigator.pushNamed(context, RouteNames.addProductMedia);
+            } else {
+              debugPrint('❌ Form validation failed');
+            }
+          },
           style: ElevatedButton.styleFrom(
             backgroundColor: AppColors.primary,
             foregroundColor: Colors.white,
@@ -157,8 +210,9 @@ class _AddProductBasicScreenState extends State<AddProductBasicScreen> {
     String label,
     String hint,
     TextEditingController controller,
-    IconData icon,
-  ) {
+    IconData icon, {
+    bool required = false,
+  }) {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -177,7 +231,7 @@ class _AddProductBasicScreenState extends State<AddProductBasicScreen> {
             borderRadius: BorderRadius.circular(20),
             border: Border.all(color: const Color(0xFFE2E8F0)),
           ),
-          child: TextField(
+          child: TextFormField(
             controller: controller,
             style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 15),
             decoration: InputDecoration(
@@ -190,6 +244,14 @@ class _AddProductBasicScreenState extends State<AddProductBasicScreen> {
               border: InputBorder.none,
               contentPadding: const EdgeInsets.symmetric(vertical: 18),
             ),
+            validator: required
+                ? (value) {
+                    if (value == null || value.trim().isEmpty) {
+                      return 'This field is required';
+                    }
+                    return null;
+                  }
+                : null,
           ),
         ),
       ],
@@ -254,8 +316,9 @@ class _AddProductBasicScreenState extends State<AddProductBasicScreen> {
   Widget _buildTextArea(
     String label,
     String hint,
-    TextEditingController controller,
-  ) {
+    TextEditingController controller, {
+    bool required = false,
+  }) {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -274,7 +337,7 @@ class _AddProductBasicScreenState extends State<AddProductBasicScreen> {
             borderRadius: BorderRadius.circular(20),
             border: Border.all(color: const Color(0xFFE2E8F0)),
           ),
-          child: TextField(
+          child: TextFormField(
             controller: controller,
             maxLines: 5,
             style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 15),
@@ -287,6 +350,17 @@ class _AddProductBasicScreenState extends State<AddProductBasicScreen> {
               border: InputBorder.none,
               contentPadding: const EdgeInsets.all(18),
             ),
+            validator: required
+                ? (value) {
+                    if (value == null || value.trim().isEmpty) {
+                      return 'This field is required';
+                    }
+                    if (value.trim().length < 10) {
+                      return 'Description must be at least 10 characters';
+                    }
+                    return null;
+                  }
+                : null,
           ),
         ),
       ],

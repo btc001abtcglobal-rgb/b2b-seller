@@ -1,8 +1,9 @@
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
 import '../../../config/app_colors.dart';
 import '../../../config/app_text_styles.dart';
-import '../../../routes/route_names.dart';
-import '../../common/widgets/plan_card.dart';
+import '../providers/subscription_provider.dart';
+import '../../../data/models/subscription/subscription_model.dart';
 
 class SubscriptionPlansScreen extends StatefulWidget {
   const SubscriptionPlansScreen({super.key});
@@ -13,235 +14,197 @@ class SubscriptionPlansScreen extends StatefulWidget {
 }
 
 class _SubscriptionPlansScreenState extends State<SubscriptionPlansScreen> {
-  bool _isYearly = false;
-
-  final List<Map<String, dynamic>> _plans = [
-    {
-      'name': 'Free',
-      'monthlyPrice': 0.0,
-      'yearlyPrice': 0.0,
-      'features': [
-        'Up to 10 Products',
-        '50 Leads per month',
-        'Basic Analytics',
-        'Email Support',
-      ],
-      'isPopular': false,
-    },
-    {
-      'name': 'Basic',
-      'monthlyPrice': 999.0,
-      'yearlyPrice': 9990.0,
-      'features': [
-        'Up to 100 Products',
-        '200 Leads per month',
-        'Advanced Analytics',
-        'Priority Email Support',
-        'Featured Products (5)',
-      ],
-      'isPopular': false,
-    },
-    {
-      'name': 'Pro',
-      'monthlyPrice': 2999.0,
-      'yearlyPrice': 29990.0,
-      'features': [
-        'Unlimited Products',
-        '500 Leads per month',
-        'Premium Analytics',
-        '24/7 Phone Support',
-        'Featured Products (20)',
-        'Verified Badge',
-        'Top Search Ranking',
-      ],
-      'isPopular': true,
-    },
-    {
-      'name': 'Enterprise',
-      'monthlyPrice': 9999.0,
-      'yearlyPrice': 99990.0,
-      'features': [
-        'Unlimited Everything',
-        'Unlimited Leads',
-        'Custom Analytics',
-        'Dedicated Account Manager',
-        'Unlimited Featured Products',
-        'Premium Verified Badge',
-        'Guaranteed Top Ranking',
-        'API Access',
-      ],
-      'isPopular': false,
-    },
-  ];
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      context.read<SubscriptionViewModel>().fetchPlans();
+    });
+  }
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: AppColors.background,
+      backgroundColor: const Color(0xFFF8FAFC),
       appBar: AppBar(
         backgroundColor: Colors.white,
         elevation: 0,
-        leading: IconButton(
-          icon: const Icon(Icons.arrow_back, color: AppColors.textPrimary),
-          onPressed: () => Navigator.pop(context),
-        ),
         title: Text(
-          'Subscription Plans',
+          'Growth Plans',
           style: AppTextStyles.h2.copyWith(fontWeight: FontWeight.w900),
         ),
-        centerTitle: true,
-        actions: [
-          TextButton(
-            onPressed: () =>
-                Navigator.pushNamed(context, RouteNames.currentPlan),
-            child: const Text('Current Plan'),
-          ),
-        ],
       ),
-      body: SingleChildScrollView(
-        padding: const EdgeInsets.all(24),
-        child: Column(
-          children: [
-            Text(
-              'Choose the perfect plan for your business',
-              style: AppTextStyles.h3.copyWith(
-                fontWeight: FontWeight.w900,
-                fontSize: 20,
-              ),
-              textAlign: TextAlign.center,
-            ),
-            const SizedBox(height: 8),
-            Text(
-              'Upgrade anytime. Cancel anytime. No hidden fees.',
-              style: AppTextStyles.bodyMedium.copyWith(
-                color: AppColors.textSecondary,
-              ),
-              textAlign: TextAlign.center,
-            ),
-            const SizedBox(height: 24),
-            _buildBillingToggle(),
-            const SizedBox(height: 32),
-            ..._plans.map(
-              (plan) => PlanCard(
-                name: plan['name'],
-                price: _isYearly ? plan['yearlyPrice'] : plan['monthlyPrice'],
-                billingCycle: _isYearly ? 'year' : 'month',
-                features: List<String>.from(plan['features']),
-                isPopular: plan['isPopular'],
-                isCurrent: plan['name'] == 'Free', // Mock: Free is current
-                onTap: () => _selectPlan(plan),
-              ),
-            ),
-            const SizedBox(height: 16),
-            _buildComparisonButton(),
-          ],
-        ),
+      body: Consumer<SubscriptionViewModel>(
+        builder: (context, subVm, child) {
+          if (subVm.isLoading && subVm.plans.isEmpty) {
+            return const Center(child: CircularProgressIndicator());
+          }
+
+          if (subVm.plans.isEmpty) {
+            return const Center(
+              child: Text('No plans available at the moment.'),
+            );
+          }
+
+          return ListView.builder(
+            padding: const EdgeInsets.all(20),
+            itemCount: subVm.plans.length,
+            itemBuilder: (context, index) {
+              final plan = subVm.plans[index];
+              return _buildPlanCard(plan, subVm);
+            },
+          );
+        },
       ),
     );
   }
 
-  Widget _buildBillingToggle() {
+  Widget _buildPlanCard(
+    SubscriptionPlanModel plan,
+    SubscriptionViewModel subVm,
+  ) {
+    final isPopular =
+        plan.name.toLowerCase().contains('gold') ||
+        plan.name.toLowerCase().contains('popular');
+
     return Container(
-      padding: const EdgeInsets.all(4),
+      margin: const EdgeInsets.only(bottom: 24),
       decoration: BoxDecoration(
-        color: const Color(0xFFF1F5F9),
-        borderRadius: BorderRadius.circular(16),
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(32),
+        border: Border.all(
+          color: isPopular ? AppColors.primary : const Color(0xFFF1F5F9),
+          width: isPopular ? 2 : 1,
+        ),
+        boxShadow: const [
+          BoxShadow(
+            color: Color(0x08000000),
+            blurRadius: 20,
+            offset: Offset(0, 8),
+          ),
+        ],
       ),
-      child: Row(
+      child: Stack(
         children: [
-          Expanded(
-            child: GestureDetector(
-              onTap: () => setState(() => _isYearly = false),
+          if (isPopular)
+            Positioned(
+              top: 0,
+              right: 32,
               child: Container(
-                padding: const EdgeInsets.symmetric(vertical: 12),
-                decoration: BoxDecoration(
-                  color: !_isYearly ? Colors.white : Colors.transparent,
-                  borderRadius: BorderRadius.circular(12),
-                  boxShadow: !_isYearly ? AppColors.softShadow : null,
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 12,
+                  vertical: 6,
                 ),
-                child: Text(
-                  'Monthly',
-                  style: TextStyle(
-                    fontWeight: FontWeight.w900,
-                    color: !_isYearly
-                        ? AppColors.primary
-                        : AppColors.textSecondary,
+                decoration: BoxDecoration(
+                  color: AppColors.primary,
+                  borderRadius: const BorderRadius.vertical(
+                    bottom: Radius.circular(12),
                   ),
-                  textAlign: TextAlign.center,
+                ),
+                child: const Text(
+                  'MOST POPULAR',
+                  style: TextStyle(
+                    color: Colors.white,
+                    fontSize: 10,
+                    fontWeight: FontWeight.w900,
+                  ),
                 ),
               ),
             ),
-          ),
-          Expanded(
-            child: GestureDetector(
-              onTap: () => setState(() => _isYearly = true),
-              child: Container(
-                padding: const EdgeInsets.symmetric(vertical: 12),
-                decoration: BoxDecoration(
-                  color: _isYearly ? Colors.white : Colors.transparent,
-                  borderRadius: BorderRadius.circular(12),
-                  boxShadow: _isYearly ? AppColors.softShadow : null,
+          Padding(
+            padding: const EdgeInsets.all(32),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  plan.name,
+                  style: AppTextStyles.h3.copyWith(
+                    fontWeight: FontWeight.w900,
+                    color: AppColors.primary,
+                  ),
                 ),
-                child: Row(
-                  mainAxisAlignment: MainAxisAlignment.center,
+                const SizedBox(height: 16),
+                Row(
+                  crossAxisAlignment: CrossAxisAlignment.end,
                   children: [
                     Text(
-                      'Yearly',
-                      style: TextStyle(
+                      '₹${plan.price}',
+                      style: const TextStyle(
+                        fontSize: 40,
                         fontWeight: FontWeight.w900,
-                        color: _isYearly
-                            ? AppColors.primary
-                            : AppColors.textSecondary,
+                        height: 1,
                       ),
                     ),
-                    const SizedBox(width: 6),
-                    Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 6,
-                        vertical: 2,
-                      ),
-                      decoration: BoxDecoration(
-                        color: AppColors.success,
-                        borderRadius: BorderRadius.circular(6),
-                      ),
-                      child: Text(
-                        'Save 17%',
-                        style: AppTextStyles.bodySmall.copyWith(
-                          color: Colors.white,
-                          fontWeight: FontWeight.w900,
-                          fontSize: 10,
-                        ),
+                    Text(
+                      ' / ${plan.interval}',
+                      style: TextStyle(
+                        color: AppColors.textTertiary,
+                        fontWeight: FontWeight.bold,
                       ),
                     ),
                   ],
                 ),
-              ),
+                const Padding(
+                  padding: EdgeInsets.symmetric(vertical: 24),
+                  child: Divider(),
+                ),
+                ...plan.features.map(
+                  (feature) => Padding(
+                    padding: const EdgeInsets.only(bottom: 12),
+                    child: Row(
+                      children: [
+                        Icon(
+                          Icons.check_circle_rounded,
+                          color: AppColors.primary,
+                          size: 20,
+                        ),
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: Text(
+                            feature,
+                            style: AppTextStyles.bodySmall.copyWith(
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 32),
+                ElevatedButton(
+                  onPressed: () async {
+                    // Logic to upgrade plan
+                    final url = await subVm.upgradePlan(plan.id);
+                    if (url != null && mounted) {
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        const SnackBar(
+                          content: Text('Redirecting to payment gateway...'),
+                        ),
+                      );
+                    }
+                  },
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: isPopular
+                        ? AppColors.primary
+                        : Colors.black,
+                    foregroundColor: Colors.white,
+                    minimumSize: const Size(double.infinity, 56),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(16),
+                    ),
+                    elevation: 0,
+                  ),
+                  child: const Text(
+                    'Upgrade Now',
+                    style: TextStyle(fontWeight: FontWeight.w900, fontSize: 16),
+                  ),
+                ),
+              ],
             ),
           ),
         ],
       ),
     );
-  }
-
-  Widget _buildComparisonButton() {
-    return OutlinedButton.icon(
-      onPressed: () {
-        // Show comparison modal
-      },
-      icon: const Icon(Icons.compare_arrows),
-      label: const Text('Compare All Features'),
-      style: OutlinedButton.styleFrom(
-        foregroundColor: AppColors.primary,
-        side: const BorderSide(color: AppColors.primary),
-        padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 16),
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-      ),
-    );
-  }
-
-  void _selectPlan(Map<String, dynamic> plan) {
-    if (plan['name'] == 'Free') return; // Already on free plan
-
-    Navigator.pushNamed(context, RouteNames.upgradePlan, arguments: plan);
   }
 }

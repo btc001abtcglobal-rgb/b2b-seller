@@ -157,6 +157,7 @@ class _EnquiryChatThreadScreenState extends State<EnquiryChatThreadScreen> {
           if (label == 'Send Quote') {
             _showQuoteDialog();
           } else {
+            // ignore: deprecated_member_use
             Share.share(
               'Product Details: Heavy Duty Lathe Machine - ₹2,50,000. Contact for more info.',
             );
